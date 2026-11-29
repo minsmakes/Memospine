@@ -29,7 +29,7 @@ internal fun BookSurface(
     change: ((CoverLayer) -> Unit)? = null,
 ) {
     BoxWithConstraints(
-        modifier.shadow(4.dp, Binding.corner).clip(Binding.corner).background(Color(design.color))
+        modifier.shadow(8.dp, Binding.corner).clip(Binding.corner).background(Color(design.color))
     ) {
         val w = maxWidth
         val h = maxHeight
@@ -55,6 +55,15 @@ internal fun BookSurface(
                     startY = size.height * .95f,
                 )
             )
+            val edgeDepth = size.minDimension * design.thickness * .70f
+            drawRect(Brush.linearGradient(listOf(Color.White.copy(.15f),
+                Color.Transparent, Color.Black.copy(.09f))))
+            drawRect(Brush.horizontalGradient(
+                0f to Color.Transparent, .16f to Color.Black.copy(.28f),
+                .29f to Color.White.copy(.45f), .76f to Color(0xff705337).copy(.24f),
+                1f to Color.Black.copy(.36f), startX = size.width - edgeDepth))
+            drawLine(Color.White.copy(.36f), Offset(spine, 1f),
+                Offset(size.width - edgeDepth, 1f), 1.dp.toPx())
             if (design.border != "None") {
                 val inset = size.minDimension * .041f
                 val origin = Offset(spine + inset, inset)

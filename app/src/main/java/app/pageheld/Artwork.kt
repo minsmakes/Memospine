@@ -45,6 +45,16 @@ internal fun readCatalog(context: Context): List<Artwork> {
 }
 
 internal val LocalArtwork = staticCompositionLocalOf { emptyList<Artwork>() }
+
+@Composable
+internal fun CoverLayer.displayName(bookTitle: String): String =
+    when (kind) {
+        "title" -> bookTitle
+        "photo" -> wording("Photo", "사진")
+        "art" -> LocalArtwork.current.find { it.id == asset }?.let { wording(it.en, it.ko) }
+            ?: wording("Artwork", "장식")
+        else -> asset.take(24)
+    }
 private val cache =
     object : LruCache<String, android.graphics.Bitmap>(16 * 1024 * 1024) {
         override fun sizeOf(key: String, value: android.graphics.Bitmap) = value.allocationByteCount
@@ -75,7 +85,7 @@ internal fun ArtImage(id: String, modifier: Modifier, tint: Color? = null) {
                         "leather" -> 130f
                         else -> 127f
                     }
-                val contrast = if (id == "linen") .43f else .65f
+                val contrast = if (id == "linen") .32f else .65f
                 ColorFilter.colorMatrix(
                     ColorMatrix(
                         floatArrayOf(

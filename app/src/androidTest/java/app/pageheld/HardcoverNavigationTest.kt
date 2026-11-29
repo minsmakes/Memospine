@@ -613,7 +613,18 @@ class HardcoverNavigationTest {
                     }
                 val toolbarBefore = bounds("Weather")
                 val sheetBefore = bounds("Writing page 1")
-                tap("Writing page 1")
+                // A saved print can cover the middle of the writing field. A tap there
+                // selects the photograph. Place the caret on unobstructed paper.
+                val printBounds = find("Photograph on page 1")?.let { node ->
+                    Rect().also(node::getBoundsInScreen)
+                }
+                val textPoint = listOf(.12f, .35f, .65f, .88f).flatMap { y ->
+                    listOf(.12f, .5f, .88f).map { x ->
+                        sheetBefore.left + sheetBefore.width() * x to
+                            sheetBefore.top + sheetBefore.height() * y
+                    }
+                }.first { (x, y) -> printBounds?.contains(x.toInt(), y.toInt()) != true }
+                stroke(listOf(textPoint, textPoint))
                 activity.onActivity { host ->
                     val target = host.currentFocus ?: host.window.decorView
                     host
@@ -634,7 +645,8 @@ class HardcoverNavigationTest {
                     }
                     SystemClock.sleep(100)
                 }
-                assertTrue("Software keyboard is visible", keyboardVisible)
+                assertTrue("Software keyboard is visible after tapping paper at $textPoint " +
+                    "with print $printBounds in mode ${editor.layout.mode}", keyboardVisible)
                 assertEquals("Toolbar bounds while IME is open", toolbarBefore, bounds("Weather"))
                 assertEquals(
                     "Writable sheet width while IME is open",

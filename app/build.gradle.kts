@@ -10,7 +10,7 @@ android {
         applicationId = "app.pageheld"
         minSdk = 28
         targetSdk = 36
-        versionCode = 13
+        versionCode = 14
         versionName = "2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -19,6 +19,7 @@ android {
         create("phone") { dimension = "edition" }
         create("tablet") { dimension = "edition" }
     }
+    androidResources { noCompress += "glb" }
     buildFeatures {
         compose = true
         buildConfig = true

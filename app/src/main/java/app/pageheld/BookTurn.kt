@@ -192,6 +192,7 @@ internal fun TurningLeaves(
     gestures: Boolean,
     adjacent: (Int) -> Leaf?,
     inset: Dp = Binding.grip,
+    physical: Boolean = false,
     content: @Composable (Leaf, Boolean) -> Unit,
 ) {
     val front = rememberGraphicsLayer()
@@ -205,7 +206,11 @@ internal fun TurningLeaves(
     }
     val lookup by rememberUpdatedState(adjacent)
     val stableLookup = remember { { step: Int -> lookup(step) } }
-    val fold = remember { PaperFold() }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val mesh by produceState<LeafMesh?>(null,physical) {
+        if (physical) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { BookModel.load(context).leaf }
+    }
+    val fold = remember(mesh) { PaperFold(mesh) }
     Box(
         Modifier.fillMaxSize()
             .clipToBounds()
@@ -261,14 +266,15 @@ internal fun TurningLeaves(
 // Integrate an arc of changing tangent angle along the sheet, then project it in
 // perspective. Each strip samples a recorded Compose display list, including live text.
 // Neither surface is read back to a bitmap. Coordinates on the verso run in reverse.
-private class PaperFold {
+private class PaperFold(private val mesh: LeafMesh?) {
+    private val weights = FloatArray(17)
     private val transform = android.graphics.Matrix()
     private val from = FloatArray(8)
     private val to = FloatArray(8)
 
     private val triangle = android.graphics.Path()
-    private val columns = 16
-    private val rows = 2
+    private val columns = mesh?.columns ?: 16
+    private val rows = mesh?.rows ?: 2
     private val xs = FloatArray((columns + 1) * (rows + 1))
     private val ys = FloatArray(xs.size)
 
@@ -307,7 +313,8 @@ private class PaperFold {
         )
         // The grasped corner leads the opposite corner. All mesh nodes approach a flat
         // recto/verso at the endpoints regardless of where the finger touched the edge.
-        for (row in 0..rows) {
+        if (mesh != null) mesh.project(p, sign, sheet, h, hinge, xs, ys, weights)
+        else for (row in 0..rows) {
             val v = row.toFloat() / rows
             val start = row * (columns + 1)
             var x = 0f

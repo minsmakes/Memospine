@@ -11,6 +11,113 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LibraryTest {
+    @Test
+    fun interruptedArchiveLeavesLibraryIntactAndCompleteRetryRestoresLargeLibrary() = runBlocking {
+        val original = Room.inMemoryDatabaseBuilder(ctx, NotebookDb::class.java).build()
+        val restored = Room.inMemoryDatabaseBuilder(ctx, NotebookDb::class.java).build()
+        val source = Notebook(ctx, original)
+        val target = Notebook(ctx, restored)
+        val archive = File(ctx.cacheDir, uid())
+        val partial = File(ctx.cacheDir, uid())
+        val witness = LibraryBook(title = "Existing journal")
+        try {
+            val books = (1..180).map { LibraryBook(title = "Journal $it", position = it.toLong()) }
+            books.forEach { book ->
+                source.library.insert(book)
+                source.dao.save(Page(id = dailyId(book.id, LocalDate.of(2026, 6, 14)), bookId = book.id, body = book.title))
+            }
+            target.library.insert(witness)
+            val entry = Page(title = "Retain this entry", bookId = witness.id)
+            target.dao.save(entry)
+            backup(source, Uri.fromFile(archive), "review-pass")
+            partial.writeBytes(archive.readBytes().let { it.copyOf(it.size / 2) })
+            assertTrue(runCatching { restore(target, Uri.fromFile(partial), "review-pass") }.isFailure)
+            assertEquals(listOf(witness), target.library.books().first())
+            assertEquals(entry, target.dao.page(entry.id))
+            restore(target, Uri.fromFile(archive), "review-pass")
+            assertEquals(books.map { it.id }.toSet() + witness.id, target.library.books().first().map { it.id }.toSet())
+            assertEquals(books.associate { it.id to it.title },
+                target.dao.pages().first().filter { it.bookId != witness.id }.associate { it.bookId to it.body })
+            assertEquals(entry, target.dao.page(entry.id))
+        } finally {
+            archive.delete()
+            partial.delete()
+            original.close()
+            restored.close()
+        }
+    }
+
+    @Test
+    fun oversizedArchiveLeavesDestinationAndJournalIntact() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ctx, NotebookDb::class.java).build()
+        val notebook = Notebook(ctx, db)
+        val attachment = File(mediaDir(notebook), uid() + ".video")
+        val destination = File(ctx.cacheDir, uid())
+        try {
+            // Sparse file exercises the export boundary without filling device storage.
+            java.io.RandomAccessFile(attachment, "rw").use { it.setLength(256L * 1024 * 1024) }
+            val page = Page(title = "Large video", media = attachment.name)
+            notebook.dao.save(page)
+            destination.writeText("previous export")
+            val failure = runCatching { backup(notebook, Uri.fromFile(destination), "review-pass") }
+            assertTrue(failure.exceptionOrNull() is IllegalArgumentException)
+            assertEquals("previous export", destination.readText())
+            assertEquals(page, notebook.dao.page(page.id))
+        } finally {
+            attachment.delete()
+            destination.delete()
+            db.close()
+        }
+    }
+
+    @Test
+    fun coverPhotoImportBoundsLargeImagesAndRejectsDamagedFiles() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ctx, NotebookDb::class.java).build()
+        val notebook = Notebook(ctx, db)
+        val source = File(ctx.cacheDir, uid())
+        var imported: File? = null
+        try {
+            val bitmap = android.graphics.Bitmap.createBitmap(4096, 512, android.graphics.Bitmap.Config.ARGB_8888)
+            try {
+                source.outputStream().use { assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) }
+            } finally {
+                bitmap.recycle()
+            }
+            val layer = importCoverPhoto(notebook, Uri.fromFile(source))
+            imported = File(mediaDir(notebook), layer.asset)
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeFile(imported.absolutePath, bounds)
+            assertEquals(2048, bounds.outWidth)
+            assertEquals(256, bounds.outHeight)
+            assertTrue(imported.delete())
+            val portrait = android.graphics.Bitmap.createBitmap(40, 80, android.graphics.Bitmap.Config.ARGB_8888)
+            try {
+                source.outputStream().use { assertTrue(portrait.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it)) }
+            } finally {
+                portrait.recycle()
+            }
+            android.media.ExifInterface(source.absolutePath).apply {
+                setAttribute(android.media.ExifInterface.TAG_ORIENTATION,
+                    android.media.ExifInterface.ORIENTATION_ROTATE_90.toString())
+                saveAttributes()
+            }
+            val rotated = importCoverPhoto(notebook, Uri.fromFile(source))
+            imported = File(mediaDir(notebook), rotated.asset)
+            android.graphics.BitmapFactory.decodeFile(imported.absolutePath, bounds)
+            assertEquals(80, bounds.outWidth)
+            assertEquals(40, bounds.outHeight)
+            assertEquals(2f, rotated.ratio, .001f)
+            val before = mediaDir(notebook).list().orEmpty().toSet()
+            source.writeText("damaged photo")
+            assertTrue(runCatching { importCoverPhoto(notebook, Uri.fromFile(source)) }.isFailure)
+            assertEquals(before, mediaDir(notebook).list().orEmpty().toSet())
+        } finally {
+            imported?.delete()
+            source.delete()
+            db.close()
+        }
+    }
+
     private val ctx
         get() = InstrumentationRegistry.getInstrumentation().targetContext
 
@@ -175,7 +282,7 @@ class LibraryTest {
         var copy: File? = null
         try {
             val catalog = readCatalog(ctx)
-            assertEquals(12, catalog.map { it.id }.toSet().size)
+            assertEquals(14, catalog.map { it.id }.toSet().size)
             catalog.forEach { a ->
                 for (path in listOfNotNull(a.path, a.neutral)) ctx.assets
                     .open("artwork/vol01/$path")

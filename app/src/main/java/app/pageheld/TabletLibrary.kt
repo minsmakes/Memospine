@@ -14,8 +14,14 @@ import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.*
-import kotlin.math.sin
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.res.imageResource
+import kotlin.math.roundToInt
 import kotlinx.coroutines.*
 
 internal val LocalBook = staticCompositionLocalOf<LibraryBook?> { null }
@@ -40,8 +46,9 @@ internal fun TabletLibrary(book: Notebook, prefs: Map<String, String>) {
         book.setting("activeBook", b.id)
         screen = next
     }
+    val motion = systemMotionEnabled() && prefs["reduceMotion"] != "true"
     fun library() {
-        screen = "Library"
+        screen = if (screen == "Diaries" && current != null && motion) "Closing" else "Library"
     }
     fun navigate(tab: String) {
         when {
@@ -60,7 +67,9 @@ internal fun TabletLibrary(book: Notebook, prefs: Map<String, String>) {
         LocalTabletLibrary provides true,
         LocalBook provides current,
     ) {
-        if (screen in listOf("Library", "Studio") || current == null) {
+        if (screen == "Closing" && current != null) {
+            OpeningBook(book, current, motion, closing = true) { screen = "Library" }
+        } else if (screen in listOf("Library", "Studio") || current == null) {
             Column(
                 Modifier.fillMaxSize()
                     .background(notebookBackground)
@@ -70,7 +79,7 @@ internal fun TabletLibrary(book: Notebook, prefs: Map<String, String>) {
                     NavigationHeader(if (screen == "Profile") "Profile" else "Library", ::navigate)
                 when {
                     screen == "Studio" && current != null ->
-                        key(current.id) { BookStudio(book, current, ::library, ::navigate) }
+                        key(current.id) { BookStudio(book, current, ::library, ::navigate, motion) }
                     screen == "Profile" -> You(book, prefs)
                     else ->
                         Bookshelf(
@@ -241,6 +250,17 @@ private fun Bookshelf(
     options: (LibraryBook) -> Unit,
 ) {
     val count = shelfCount(books.size)
+    val bounds = remember { mutableMapOf<String, Rect>() }
+    var rootOrigin by remember { mutableStateOf(Offset.Zero) }
+    var lifting by remember { mutableStateOf<LibraryBook?>(null) }
+    val lift = remember { Animatable(0f) }
+    val latestOpen by rememberUpdatedState(open)
+    LaunchedEffect(lifting) {
+        lifting?.let { chosen ->
+            lift.animateTo(1f, tween(260))
+            latestOpen(chosen)
+        }
+    }
     val pager =
         rememberPagerState(
             initialPage = (prefs["shelfPage"]?.toIntOrNull() ?: 0).coerceIn(0, count - 1)
@@ -256,8 +276,14 @@ private fun Bookshelf(
         snapshotFlow { pager.settledPage }.collect { book.setting("shelfPage", it.toString()) }
     }
     BoxWithConstraints(
-        Modifier.fillMaxSize()
+        Modifier.fillMaxSize().onGloballyPositioned { rootOrigin=it.boundsInRoot().topLeft }
             .paper("Blank", androidx.compose.ui.graphics.lerp(notebookBackground, ivory, .53f))
+            .drawWithCache {
+                val light = Brush.linearGradient(
+                    listOf(Color(0xffefcca6).copy(.16f), Color.Transparent, Color(0xffaa8962).copy(.09f)),
+                    Offset.Zero, Offset(size.width, size.height))
+                onDrawBehind { drawRect(light) }
+            }
     ) {
         val w = maxWidth
         val h = maxHeight
@@ -313,18 +339,20 @@ private fun Bookshelf(
                                         val width =
                                             minOf(
                                                 maxWidth * .82f,
-                                                maxHeight * .93f * design.proportion,
+                                                maxHeight * .93f * CLOSED_WIDTH / CLOSED_HEIGHT,
                                             )
-                                        BookSurface(
+                                        PhysicalStill(
                                             book,
                                             b.title,
                                             design,
-                                            Modifier.size(width, width / design.proportion)
+                                            Modifier.size(width, width * CLOSED_HEIGHT / CLOSED_WIDTH).shadow(3.dp, Binding.corner)
+                                                .onGloballyPositioned { bounds[b.id]=it.boundsInRoot() }
+                                                .alpha(if(lifting?.id==b.id) 0f else 1f)
                                                 .combinedClickable(
                                                     onLongClickLabel =
                                                         wording("Manage book", "책 관리"),
                                                     onLongClick = { options(b) },
-                                                    onClick = { open(b) },
+                                                    onClick = { if(motion && bounds.containsKey(b.id)) lifting=b else open(b) },
                                                 )
                                                 .semantics { contentDescription = b.title },
                                         )
@@ -382,59 +410,80 @@ private fun Bookshelf(
                 }
             else Note("${pager.currentPage+1} / $count")
         }
+        lifting?.let { chosen ->
+            val rect = bounds[chosen.id] ?: return@let
+            val p = lift.value
+            val density = LocalDensity.current
+            val startX = with(density) { (rect.left-rootOrigin.x).toDp() }
+            val startY = with(density) { (rect.top-rootOrigin.y).toDp() }
+            val startW = with(density) { rect.width.toDp() }
+            val startH = with(density) { rect.height.toDp() }
+            val endH = minOf(h*.90f,w*CLOSED_HEIGHT/OPEN_WIDTH)
+            val endW = endH*CLOSED_WIDTH/CLOSED_HEIGHT
+            Spacer(Modifier.fillMaxSize().background(notebookBackground.copy(alpha=p*.94f)).clickable { })
+            PhysicalStill(book,chosen.title,remember(chosen.front) { CoverDesign.read(chosen.front) },
+                Modifier.offset(startX*(1f-p)+(w-endW)/2*p,startY*(1f-p)+(h-endH)/2*p)
+                    .size(startW*(1f-p)+endW*p,startH*(1f-p)+endH*p))
+        }
     }
 }
 
 @Composable
 private fun Shelf(modifier: Modifier) {
-    Canvas(modifier.shadow(3.dp, RoundedCornerShape(2.dp))) {
-        drawRect(
-            Brush.verticalGradient(
-                listOf(Color(0xffe6c9a2), Color(0xffefd4ac), Color(0xffc99e70), Color(0xffa57850))
-            )
-        )
-        repeat(26) { i ->
-            val path = Path()
-            for (j in 0..60) {
-                val x = j / 60f * size.width
-                val y = (i + .65f * sin(j * .18f + i * 1.7f)) / 26f * size.height
-                if (j == 0) path.moveTo(x, y) else path.lineTo(x, y)
-            }
-            drawPath(
-                path,
-                Color(0xff805935).copy(.17f),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(.75f),
-            )
+    val wood = ImageBitmap.imageResource(R.drawable.diary_desk)
+    Canvas(modifier.shadow(6.dp, RoundedCornerShape(2.dp), clip = false)) {
+        val w = size.width
+        val h = size.height
+        // The lip projects beyond the wall. The soft shadow falls down and to the left.
+        val shadowRadius = w * .50f
+        val shadowCenter = Offset(w * .49f, h * 1.18f)
+        val shadow = Brush.radialGradient(
+            listOf(Color(0xff60412c).copy(.28f), Color(0xff745037).copy(.15f), Color.Transparent),
+            shadowCenter, shadowRadius)
+        scale(1f, h * 1.12f / shadowRadius, shadowCenter) {
+            drawCircle(shadow, shadowRadius, shadowCenter)
+        }
+        val bevel = h * .35f
+        val outline = Path().apply {
+            moveTo(bevel * 1.8f, 0f)
+            lineTo(w - bevel * 1.8f, 0f)
+            lineTo(w, bevel)
+            lineTo(w - bevel * .35f, h)
+            lineTo(bevel * .35f, h)
+            lineTo(0f, bevel)
+            close()
+        }
+        // The centre of the existing desk photograph contains uninterrupted horizontal grain.
+        clipPath(outline) {
+            drawImage(wood, IntOffset(wood.width / 5, wood.height / 2),
+                IntSize(wood.width * 3 / 5, (wood.height / 16).coerceAtLeast(1)),
+                IntOffset.Zero, IntSize(w.roundToInt(), h.roundToInt()))
+            drawRect(Brush.verticalGradient(
+                0f to Color.White.copy(.28f), .32f to Color.White.copy(.48f),
+                .38f to Color(0xff925e35).copy(.18f), .82f to Color.Transparent,
+                1f to Color(0xff53321d).copy(.48f)))
         }
     }
 }
 
 @Composable
-internal fun OpeningBook(book: Notebook, identity: LibraryBook, motion: Boolean, open: () -> Unit) {
-    val rotation = remember { Animatable(0f) }
+internal fun OpeningBook(book: Notebook, identity: LibraryBook, motion: Boolean, closing: Boolean = false, open: () -> Unit) {
+    val progress = remember(identity.id, closing) { Animatable(if (closing) 1f else 0f) }
+    var ready by remember { mutableStateOf(false) }
     val complete by rememberUpdatedState(open)
-    LaunchedEffect(identity.id) {
-        if (motion) {
-            delay(220)
-            rotation.animateTo(-88f, tween(Binding.coverMillis))
-        }
+    LaunchedEffect(identity.id, closing, motion, ready) {
+        if (motion && !ready) return@LaunchedEffect
+        if (motion) progress.animateTo(if (closing) 0f else 1f, tween(720))
         complete()
     }
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Desk()
-        val h = minOf(maxHeight * .89f, maxWidth * .9f)
-        Box(Modifier.size(h * .82f, h)) {
-            Stack(Modifier.fillMaxSize())
-            BookSurface(
-                book,
-                identity.title,
-                remember(identity.front) { CoverDesign.read(identity.front) },
-                Modifier.fillMaxSize().graphicsLayer {
-                    rotationY = rotation.value
-                    transformOrigin = TransformOrigin(0f, .5f)
-                    cameraDistance = 18f * density
-                },
-            )
-        }
+        val h = minOf(maxHeight * .90f, maxWidth * CLOSED_HEIGHT / OPEN_WIDTH)
+        val p = progress.value
+        if(!ready) PhysicalStill(book,identity.title,remember(identity.front) { CoverDesign.read(identity.front) },
+            Modifier.size(h*(if(closing) OPEN_WIDTH else CLOSED_WIDTH)/CLOSED_HEIGHT,h),open=closing)
+        PhysicalBook(identity.title, remember(identity.front) { CoverDesign.read(identity.front) },
+            remember(identity.back) { CoverDesign.read(identity.back, true) }, BookPose(open = p),
+            Modifier.size(h * OPEN_WIDTH / CLOSED_HEIGHT, h)) { ready = true }
     }
 }

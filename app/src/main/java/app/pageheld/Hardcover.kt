@@ -273,7 +273,30 @@ internal fun Stack(modifier: Modifier, covered: Boolean = true, cloth: Color = B
     )
 }
 
-internal object FoldedTrim : Shape {
+/** Offset silhouettes expose the curved fore edge of each half of the spread. */
+@Composable
+internal fun TabletPageEdges(modifier: Modifier) {
+    Spacer(modifier.drawWithCache {
+        val path = (TabletFoldedTrim.createOutline(size, layoutDirection, this) as Outline.Generic).path
+        val step = 3.45.dp.toPx()
+        val leaves = listOf(0xffc6ac90, 0xffe8d2bc, 0xffdec5ab, 0xfff3dfc9,
+            0xffe7ceb5, 0xfff7e8d5)
+        onDrawBehind {
+            leaves.forEachIndexed { index, color ->
+                val inset = index * step
+                withTransform({
+                    scale(1f - 2f * inset / size.width, 1f - .55f * inset / size.height,
+                        Offset(size.width / 2f, size.height * .30f))
+                }) { drawPath(path, Color(color)) }
+            }
+        }
+    })
+}
+
+internal val FoldedTrim: Shape = SpreadOutline(5.dp)
+internal val TabletFoldedTrim: Shape = SpreadOutline(10.dp)
+
+private class SpreadOutline(private val corner: Dp) : Shape {
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,
@@ -282,7 +305,7 @@ internal object FoldedTrim : Shape {
         val w = size.width
         val h = size.height
         val x = w / 2
-        val rise = with(density) { 5.dp.toPx() }
+        val rise = with(density) { corner.toPx() }
         val reach = minOf(w * .12f, with(density) { 58.dp.toPx() })
         val path =
             Path().apply {

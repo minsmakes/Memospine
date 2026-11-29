@@ -67,14 +67,14 @@ internal fun NewBookDialog(cancel: () -> Unit, create: (String, CoverDesign) -> 
 @Composable
 private fun MaterialChoices(value: String, choose: (String) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         LocalArtwork.current
             .filter { it.category == "materials" }
             .forEach { art ->
                 Column(
-                    Modifier.width(58.dp).clickable { choose(art.id) },
+                    Modifier.width(58.dp).semantics { selected = value == art.id }.clickable { choose(art.id) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(
@@ -172,6 +172,7 @@ internal fun BookStudio(
     identity: LibraryBook,
     onClose: () -> Unit,
     navigate: (String) -> Unit,
+    motion: Boolean = systemMotionEnabled(),
 ) {
     var title by rememberSaveable { mutableStateOf(identity.title) }
     var front by rememberSaveable { mutableStateOf(identity.front) }
@@ -182,6 +183,9 @@ internal fun BookStudio(
     var discard by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    val layerLimit = wording("This cover already has 200 layers.", "표지에는 레이어를 200개까지 추가할 수 있어요.")
+    val importError = wording("Could not import this image.", "이미지를 가져오지 못했어요.")
+    val saveError = wording("Could not save this design.", "표지를 저장하지 못했어요.")
     val scope = rememberCoroutineScope()
     var imported by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var destination by rememberSaveable { mutableStateOf("Diaries") }
@@ -222,7 +226,7 @@ internal fun BookStudio(
     }
     fun add(layer: CoverLayer) {
         if (design.layers.size >= 200) {
-            error = "This cover already has 200 layers."
+            error = layerLimit
             return
         }
         update(design.copy(layers = design.layers.placeArtwork(layer,selected)))
@@ -244,7 +248,7 @@ internal fun BookStudio(
                         imported = ArrayList(imported + photo.asset)
                         add(photo)
                     } catch (e: Exception) {
-                        error = "Could not import this image."
+                        error = importError
                     } finally {
                         busy = false
                     }
@@ -287,7 +291,7 @@ internal fun BookStudio(
                         book.library.design(identity.id, title.trim(), front, back)
                         finish()
                     } catch (e: Exception) {
-                        error = "Could not save this design."
+                        error = saveError
                         busy = false
                     }
                 }
@@ -312,30 +316,36 @@ internal fun BookStudio(
                     androidx.compose.ui.graphics.lerp(notebookBackground, Color(0xffc9baa7), .58f)
                 )
         )
+        ArtImage("linen", Modifier.fillMaxSize().alpha(.26f), Color(0xffc8baaa))
         Row(Modifier.fillMaxSize().padding(8.dp)) {
             BoxWithConstraints(
                 Modifier.fillMaxHeight().weight(1.08f),
                 contentAlignment = Alignment.Center,
             ) {
                 val h = minOf(maxHeight * .82f, maxWidth * 1.01f)
-                BookSurface(
-                    book,
-                    title,
-                    design,
-                    Modifier.offset(y = (-8).dp).size(h * .82f, h),
-                    selected,
-                    { selected = it },
-                    ::edit,
+                StudioBook(
+                    title, remember(front) { CoverDesign.read(front) },
+                    remember(back) { CoverDesign.read(back, true) }, reversed, selected,
+                    { selected = it }, ::edit, { reversed = it; selected = "" },
+                    motion, Modifier.offset(y = (-8).dp).size(h * (CLOSED_WIDTH / CLOSED_HEIGHT), h),
                 )
+                Box(Modifier.align(Alignment.BottomStart)) {
+                    Action("undo-2", wording("Undo", "실행 취소"), past.isNotEmpty()) {
+                        future.add(snapshot())
+                        apply(past.removeAt(past.lastIndex))
+                    }
+                }
+                Box(Modifier.align(Alignment.BottomEnd)) {
+                    Action("redo-2", wording("Redo", "다시 실행"), future.isNotEmpty()) {
+                        past.add(snapshot())
+                        apply(future.removeAt(future.lastIndex))
+                    }
+                }
                 Row(
                     Modifier.align(Alignment.BottomCenter)
                         .background(notebookBackground, CircleShape),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Action("undo-2", wording("Undo", "실행 취소"), past.isNotEmpty()) {
-                        future.add(snapshot())
-                        apply(past.removeAt(past.lastIndex))
-                    }
                     TextButton(
                         onClick = {
                             reversed = false
@@ -353,10 +363,6 @@ internal fun BookStudio(
                         }
                     ) {
                         Text(if (reversed) wording("✓ Back", "✓ 뒷표지") else wording("Back", "뒷표지"))
-                    }
-                    Action("redo-2", wording("Redo", "다시 실행"), future.isNotEmpty()) {
-                        past.add(snapshot())
-                        apply(future.removeAt(future.lastIndex))
                     }
                 }
             }
@@ -383,7 +389,7 @@ internal fun BookStudio(
                                     .clip(CircleShape)
                                     .background(if (tab == i) sage else ivory)
                                     .border(.6.dp, edge, CircleShape)
-                                    .clickable { tab = i },
+                                    .semantics { this.selected = tab == i; role = Role.Tab }.clickable { tab = i },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(label, color = if (tab == i) Color.White else ink)
@@ -418,7 +424,7 @@ internal fun BookStudio(
                                                             listOf("없음", "클래식", "심플", "보태니컬")[i],
                                                         )
                                                     Column(
-                                                        Modifier.width(43.dp).clickable {
+                                                        Modifier.width(43.dp).semantics { this.selected = design.border == b }.clickable {
                                                             update(design.copy(border = b))
                                                         },
                                                         horizontalAlignment =
@@ -505,6 +511,7 @@ internal fun BookStudio(
                                                             }
                                                             .semantics {
                                                                 contentDescription = label
+                                                                this.selected = design.ribbon == c
                                                             },
                                                         contentAlignment = Alignment.Center,
                                                     ) {
@@ -546,16 +553,20 @@ internal fun BookStudio(
                                         }
                                     }
                                 }
-                                Title(wording("Book proportions", "책 비율"), 16)
+                                val proportionLabel = wording("Book proportions", "책 비율")
+                                Title(proportionLabel, 16)
                                 Slider(
                                     design.proportion,
                                     { update(design.copy(proportion = it)) },
+                                    modifier = Modifier.semantics { contentDescription = proportionLabel },
                                     valueRange = .65f..1.9f,
                                 )
-                                Title(wording("Binding thickness", "제본 두께"), 16)
+                                val thicknessLabel = wording("Binding thickness", "제본 두께")
+                                Title(thicknessLabel, 16)
                                 Slider(
                                     design.thickness,
                                     { update(design.copy(thickness = it)) },
+                                    modifier = Modifier.semantics { contentDescription = thicknessLabel },
                                     valueRange = 0.015f..0.09f,
                                 )
                             }
@@ -624,9 +635,10 @@ internal fun BookStudio(
                                             else it.category == "frames"
                                         }
                                         .forEach { a ->
+                                            val name = wording(a.en, a.ko)
                                             Box(
                                                 Modifier.size(66.dp)
-                                                    .semantics { contentDescription = a.en }
+                                                    .semantics { contentDescription = name }
                                                     .clickable {
                                                         add(
                                                             CoverLayer(
@@ -649,7 +661,7 @@ internal fun BookStudio(
                             FlowRow {
                                 design.layers.forEachIndexed { i, l ->
                                     StudioChoice(
-                                        "${i+1} ${if(l.kind=="title") title else l.asset.take(14)}",
+                                        "${i + 1} ${l.displayName(title)}",
                                         l.id == selected,
                                     ) {
                                         selected = l.id
@@ -727,7 +739,7 @@ internal fun BookStudio(
         AlertDialog(
             onDismissRequest = { error = "" },
             text = { Text(error) },
-            confirmButton = { TextButton(onClick = { error = "" }) { Text("OK") } },
+            confirmButton = { TextButton(onClick = { error = "" }) { Text(wording("OK", "확인")) } },
         )
 }
 
@@ -735,6 +747,7 @@ internal fun BookStudio(
 internal fun StudioChoice(label: String, active: Boolean, onClick: () -> Unit) {
     TextButton(
         onClick = onClick,
+        modifier = Modifier.semantics { selected = active },
         contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp),
     ) {
         Text(if (active) "✓ $label" else label)

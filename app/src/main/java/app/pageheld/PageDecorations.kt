@@ -66,6 +66,7 @@ internal fun PageDecorationPanel(session: WritingSession, close: () -> Unit) {
     var selection by remember(index) { mutableStateOf("") }
     val selected = layers.find { it.id == selection }
     val scope = rememberCoroutineScope()
+    val importError = wording("Could not import image.", "이미지를 가져오지 못했어요.")
     val full = layers.size >= 200
     fun add(obj: CoverLayer) {
         session.setDecorations(index) { it.placeArtwork(obj,selection) }
@@ -80,7 +81,7 @@ internal fun PageDecorationPanel(session: WritingSession, close: () -> Unit) {
                         session.trackImport(photo.asset)
                         add(photo)
                     } catch (e: Exception) {
-                        session.error = "Could not import image."
+                        session.error = importError
                     }
                 }
         }
@@ -93,12 +94,13 @@ internal fun PageDecorationPanel(session: WritingSession, close: () -> Unit) {
                     LocalArtwork.current
                         .filter { it.category != "materials" }
                         .forEach { a ->
+                            val name = wording(a.en, a.ko)
                             Box(
                                 Modifier.size(48.dp)
                                     .clickable(enabled = !full) {
                                         add(CoverLayer(kind = "art", asset = a.id, ratio = a.ratio))
                                     }
-                                    .semantics { contentDescription = a.en }
+                                    .semantics { contentDescription = name }
                                     .padding(2.dp)
                             ) {
                                 ArtImage(a.id, Modifier.fillMaxSize())
@@ -111,7 +113,7 @@ internal fun PageDecorationPanel(session: WritingSession, close: () -> Unit) {
                 FlowRow {
                     layers.forEachIndexed { i, l ->
                         StudioChoice(
-                            "${i+1} ${if(l.kind=="photo") wording("Photo","사진") else l.asset}",
+                            "${i + 1} ${l.displayName("")}",
                             l.id == selection,
                         ) {
                             selection = l.id

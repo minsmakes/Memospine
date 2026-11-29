@@ -42,6 +42,30 @@
       "tintSource": "materials/tint_sources/paper_neutral.webp"
     },
     {
+      "id": "checked_cloth",
+      "category": "materials",
+      "name": "Gingham fabric",
+      "nameKo": "깅엄 원단",
+      "path": "materials/checked_cloth.webp",
+      "width": 66,
+      "height": 66,
+      "variant": "reference-sheet",
+      "tileMode": "mirrored",
+      "tintSource": "materials/tint_sources/checked_cloth_neutral.webp"
+    },
+    {
+      "id": "cotton",
+      "category": "materials",
+      "name": "Cotton",
+      "nameKo": "면",
+      "path": "materials/cotton.webp",
+      "width": 62,
+      "height": 66,
+      "variant": "reference-sheet",
+      "tileMode": "mirrored",
+      "tintSource": "materials/tint_sources/cotton_neutral.webp"
+    },
+    {
       "id": "flower",
       "category": "stickers",
       "name": "Flower",

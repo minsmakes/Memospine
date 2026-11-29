@@ -246,7 +246,7 @@ internal fun DiaryHome(
                                 if (identity != null) OpeningBook(book,identity,motion) {
                                     val last = pages.find { it.id == identity.readingPage }
                                     if (last != null) edit(last) else shelf = "Index"
-                                } else DiaryCover(prefs["owner"].orEmpty(), day.year, motion) {
+                                } else DiaryCover(book, prefs["owner"].orEmpty(), day.year, motion) {
                                     shelf = "Index"
                                 }
                             "Index" ->
@@ -559,95 +559,28 @@ private fun TodaySheet(
 }
 
 @Composable
-private fun DiaryCover(owner: String, year: Int, motion: Boolean, open: () -> Unit) {
+private fun DiaryCover(book: Notebook, owner: String, year: Int, motion: Boolean, open: () -> Unit) {
     val palette = LocalNotebookPalette.current
-    val rotation = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
+    val caption = owner.ifBlank { wording("A collection of my stories", "나의 이야기 모음") }
+    val front = remember(palette,caption,year) {
+        CoverDesign(color=palette.cloth.toArgb(), layers=listOf(
+            CoverLayer("sprig","art","leaf",.5f,.30f,.16f,ratio=.75f),
+            CoverLayer("title","title","",.5f,.48f,.80f,ratio=3.2f),
+            CoverLayer("owner","text",caption,.5f,.60f,.86f,ratio=6f),
+            CoverLayer("year","text",year.toString(),.5f,.86f,.4f,ratio=3.5f)))
+    }
     var opening by remember { mutableStateOf(false) }
-    fun start() {
-        if (opening) return
-        opening = true
-        scope.launch {
-            if (motion) rotation.animateTo(-88f, tween(Binding.coverMillis))
-            open()
-        }
+    fun start() { if(motion) opening=true else open() }
+    if(opening) {
+        val identity=remember(front) { LibraryBook(id=LEGACY_BOOK,title="Memospine.",front=front.encode()) }
+        OpeningBook(book,identity,true,open=open)
+        return
     }
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Desk()
-        val h = minOf(maxHeight * .92f, maxWidth * 1.05f)
-        Box(Modifier.size(h * .85f, h)) {
-            Stack(Modifier.fillMaxSize())
-            Box(
-                Modifier.fillMaxSize()
-                    .graphicsLayer {
-                        rotationY = rotation.value
-                        transformOrigin = TransformOrigin(0f, .5f)
-                        cameraDistance = 18f * density
-                    }
-                    .shadow(5.dp, round)
-                    .clip(round)
-                    .linen(palette.cloth)
-                    .clickable(onClickLabel = "Open cover") { start() }
-                    .drawBehind {
-                        val inset = 10.dp.toPx()
-                        drawRoundRect(
-                            palette.accent,
-                            Offset(inset, inset),
-                            androidx.compose.ui.geometry.Size(
-                                size.width - 2 * inset,
-                                size.height - 2 * inset,
-                            ),
-                            androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()),
-                            style =
-                                Stroke(
-                                    1.dp.toPx(),
-                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 3f)),
-                                ),
-                        )
-                        drawRect(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    Color.Black.copy(.19f),
-                                    Color.Transparent,
-                                    Color.Black.copy(.18f),
-                                    Color.Transparent,
-                                ),
-                                endX = size.width * .10f,
-                            )
-                        )
-                    }
-            ) {
-                Column(
-                    Modifier.align(Alignment.Center),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Botanical(Modifier.size(h * .14f), palette.accent)
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        "Memospine.",
-                        fontSize = (h.value * .088f).coerceIn(26f, 54f).sp,
-                        color = ink,
-                    )
-                    Text(
-                        owner.ifBlank { wording("A collection of my stories", "나의 이야기 모음") },
-                        fontSize = uiSp(16),
-                    )
-                }
-                Text(
-                    year.toString(),
-                    Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp),
-                    fontSize = uiSp(22),
-                )
-                Box(
-                    Modifier.align(Alignment.CenterEnd)
-                        .padding(end = h * .068f)
-                        .width(h * .034f)
-                        .fillMaxHeight()
-                        .shadow(2.dp)
-                        .linen(palette.accent)
-                )
-            }
-        }
+        val h=minOf(maxHeight*.90f,maxWidth*1.15f)
+        PhysicalStill(book,"Memospine.",front,Modifier.size(h*CLOSED_WIDTH/CLOSED_HEIGHT,h)
+            .clickable(onClickLabel="Open cover") { start() })
         Button(
             onClick = ::start,
             colors = ButtonDefaults.buttonColors(containerColor = pale, contentColor = ink),

@@ -60,12 +60,19 @@ internal fun WritingSpread(
     ) {
         val tabletBook = LocalTabletLibrary.current
         val identity=LocalBook.current
-        val cover=remember(identity?.front) {identity?.let {CoverDesign.read(it.front)}}
+        val palette = LocalNotebookPalette.current
+        val cover = remember(identity?.front,palette) {
+            identity?.let { CoverDesign.read(it.front) } ?: CoverDesign(color=palette.cloth.toArgb())
+        }
         val wide = maxWidth >= 580.dp
         val span = if (wide) 2 else 1
-        val inset = if (wide) 20.dp else 8.dp
-        val trim = if(tabletBook) 12.dp else 4.dp
-        val verticalInset = if(tabletBook) 12.dp else 3.dp
+        val visibleWidth = if(wide) OPEN_WIDTH else OPEN_WIDTH / 2f
+        val physicalHeight = minOf(maxHeight - 16.dp, (maxWidth - 16.dp) * CLOSED_HEIGHT / visibleWidth).coerceAtLeast(32.dp)
+        val physicalWidth = physicalHeight * visibleWidth / CLOSED_HEIGHT
+        val inset = ((maxWidth - physicalWidth) / 2).coerceAtLeast(0.dp)
+        val trim = physicalHeight * .022f
+        val sideTrim = physicalWidth * (if(wide) .016f else .025f)
+        val verticalInset = ((maxHeight - physicalHeight) / 2).coerceAtLeast(0.dp)
         val textTop = 20.dp
         val textBottom = 36.dp
         val margin =
@@ -77,7 +84,7 @@ internal fun WritingSpread(
         // Measure against the full sheet. Only the outer viewport consumes the IME inset.
         val bookHeight = maxHeight.coerceAtLeast(206.dp)
         val sheetHeight = bookHeight - 2 * (verticalInset + trim)
-        val w = (maxWidth - 2 * (inset + trim)) / span
+        val w = (maxWidth - 2 * (inset + sideTrim)) / span
         val textWidth = with(density) { (w - 2 * margin).roundToPx().coerceAtLeast(40) }
         val textHeight =
             with(density) { (sheetHeight - textTop - textBottom).roundToPx().coerceAtLeast(40) }
@@ -189,12 +196,12 @@ internal fun WritingSpread(
                     .height(bookHeight)
                     .padding(horizontal = inset, vertical = verticalInset)
             ) {
-                Stack(Modifier.fillMaxSize(), covered = tabletBook, cloth=cover?.let {Color(it.color)} ?: Binding.board)
-                if(tabletBook) Stack(Modifier.fillMaxSize().padding(7.dp),covered=false)
+                PhysicalStill(session.book, identity?.title.orEmpty(), cover, Modifier.fillMaxSize(),
+                    open = true, singlePage = !wide)
                 Box(
                     Modifier.fillMaxSize()
-                        .padding(trim)
-                        .clip(if (wide) FoldedTrim else round)
+                        .padding(horizontal = sideTrim, vertical = trim)
+                        .clip(if (tabletBook && wide) TabletFoldedTrim else if (wide) FoldedTrim else round)
                         .graphicsLayer {
                             scaleX = viewport.scale
                             scaleY = viewport.scale
@@ -210,6 +217,7 @@ internal fun WritingSpread(
                         false,
                         { direction -> target(direction) },
                         inset = 0.dp,
+                        physical = wide,
                     ) { leaf, isCurrent ->
                         Row(Modifier.fillMaxSize()) {
                             repeat(span) { offset ->
@@ -479,9 +487,6 @@ internal fun WritingSpread(
                     }
                 }
             }
-        }
-        if(tabletBook && wide && cover!=null && cover.ribbon!=0 && ime==0) {
-            Ribbon(Modifier.align(Alignment.Center).width(8.dp).height((bookHeight-verticalInset*1.5f).coerceAtLeast(0.dp)).shadow(1.dp),Color(cover.ribbon))
         }
         if (showResizeHint && !LocalTabletLibrary.current) {
             Text(
