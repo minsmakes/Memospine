@@ -617,7 +617,8 @@ private fun ChapterIndex(
     BoxWithConstraints(Modifier.fillMaxSize().padding(9.dp)) {
         val wide = maxWidth >= 580.dp
         val locale = LocalConfiguration.current.locales[0]
-        Stack(Modifier.fillMaxSize())
+        val front = LocalBook.current?.front
+        Stack(Modifier.fillMaxSize(), remember(front) { front?.let { CoverDesign.read(it) } })
         Row(
             Modifier.fillMaxSize()
                 .padding(8.dp)

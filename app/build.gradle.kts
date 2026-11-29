@@ -10,7 +10,7 @@ android {
         applicationId = "app.pageheld"
         minSdk = 28
         targetSdk = 36
-        versionCode = 14
+        versionCode = 15
         versionName = "2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

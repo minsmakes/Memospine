@@ -49,6 +49,109 @@ class StudioJourneyTest {
     }
 
     @Test
+    fun draggingNewStickerFrameAndPhotoKeepsArtworkVisibleAndSavesEachPosition() {
+        val ctx = runner.targetContext
+        assumeTrue(BuildConfig.FLAVOR == "tablet" && ctx.resources.configuration.smallestScreenWidthDp >= 600)
+        val db = Room.inMemoryDatabaseBuilder(ctx, NotebookDb::class.java).build()
+        val journal = Notebook(ctx, db)
+        val file = java.io.File(mediaDir(journal), uid() + ".photo")
+        val photo = CoverLayer(kind = "photo", asset = file.name, x = .24f, y = .27f, width = .20f)
+        val fixture = LibraryBook(title = "Drag check", front = CoverDesign(
+            color = coverColors[6], layers = listOf(photo)).encode())
+        val catalog = readCatalog(ctx)
+        val korean = ctx.resources.configuration.locales[0].language == "ko"
+        fun label(en: String, ko: String) = if (korean) ko else en
+        try {
+            val stamp = android.graphics.Bitmap.createBitmap(32, 32, android.graphics.Bitmap.Config.ARGB_8888)
+            stamp.eraseColor(android.graphics.Color.MAGENTA)
+            file.outputStream().use { stamp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            stamp.recycle()
+            runBlocking { journal.library.insert(fixture) }
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                scenario.onActivity { host -> host.setContent {
+                    androidx.compose.runtime.CompositionLocalProvider(LocalArtwork provides catalog) {
+                        PageheldTheme(journal, emptyMap()) {
+                            androidx.compose.foundation.layout.Column {
+                                BookStudio(journal, fixture, {}, {}, motion = false)
+                            }
+                        }
+                    }
+                } }
+                fun surface(view: android.view.View): android.view.TextureView? {
+                    if (view is android.view.TextureView) return view
+                    val group = view as? android.view.ViewGroup ?: return null
+                    return (0 until group.childCount).firstNotNullOfOrNull { surface(group.getChildAt(it)) }
+                }
+                lateinit var view: android.view.TextureView
+                click(label("Stickers", "스티커"))
+                scenario.onActivity { view = checkNotNull(surface(it.window.decorView)) }
+                val origin = IntArray(2)
+                scenario.onActivity { view.getLocationOnScreen(origin) }
+                val fraction = .152f / CLOSED_WIDTH
+                fun px(x: Float) = (view.width * (1f - fraction + fraction * x)).toInt()
+                fun py(y: Float) = (view.height * y).toInt()
+                fun waitForArt(x: Float, y: Float) {
+                    val deadline = SystemClock.elapsedRealtime() + 5000
+                    do {
+                        var bright = 0
+                        scenario.onActivity {
+                            val image = view.getBitmap(300, 400) ?: return@onActivity
+                            val cx = px(x) * image.width / view.width
+                            val cy = py(y) * image.height / view.height
+                            for (i in cx - 36..cx + 36 step 2) for (j in cy - 36..cy + 36 step 2) {
+                                val c = image.getPixel(i, j)
+                                if (android.graphics.Color.red(c) > 182) bright++
+                            }
+                            image.recycle()
+                        }
+                        if (bright > 70) return
+                        SystemClock.sleep(50)
+                    } while (SystemClock.elapsedRealtime() < deadline)
+                    error("Decoration not visible at normalized cover position ($x, $y)")
+                }
+                fun drag(x: Float, y: Float, toX: Float, toY: Float) {
+                    waitForArt(x, y)
+                    val down = SystemClock.uptimeMillis()
+                    fun event(action: Int, u: Float, v: Float) {
+                        val input = android.view.MotionEvent.obtain(down, SystemClock.uptimeMillis(),
+                            action, (origin[0] + px(u)).toFloat(), (origin[1] + py(v)).toFloat(), 0)
+                        input.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+                        try { assertTrue(runner.uiAutomation.injectInputEvent(input, true)) } finally { input.recycle() }
+                    }
+                    event(android.view.MotionEvent.ACTION_DOWN, x, y)
+                    try {
+                        for (step in 1..8) {
+                            SystemClock.sleep(25)
+                            event(android.view.MotionEvent.ACTION_MOVE,
+                                x + (toX - x) * step / 8, y + (toY - y) * step / 8)
+                        }
+                        waitForArt(toX, toY)
+                    } finally { event(android.view.MotionEvent.ACTION_UP, toX, toY) }
+                    waitForArt(toX, toY)
+                }
+                fun add(id: String) = catalog.single { it.id == id }.let { click(label(it.en, it.ko)) }
+                add("flower")
+                drag(.5f, .58f, .25f, .76f)
+                click(label("Photos", "사진"))
+                add("polaroid")
+                drag(.5f, .58f, .73f, .39f)
+                drag(photo.x, photo.y, .73f, .78f)
+                click(label("Done", "완료"))
+                val saved = runBlocking { withTimeout(5000) {
+                    journal.library.books().first { it.single().front != fixture.front }.single()
+                } }
+                val layers = CoverDesign.read(saved.front).layers
+                assertEquals(listOf(file.name, "flower", "polaroid"), layers.map { it.asset })
+                for ((layer, target) in layers.zip(listOf(.73f to .78f, .25f to .76f, .73f to .39f))) {
+                    assertEquals(target.first, layer.x, .035f)
+                    assertEquals(target.second, layer.y, .035f)
+                }
+                assertEquals(photo.id, layers.first().id)
+            }
+        } finally { file.delete(); db.close() }
+    }
+
+    @Test
     fun accessibleLayerControlsSaveRotationSizeAndStackingOrderInKorean() {
         val ctx = runner.targetContext
         assumeTrue(BuildConfig.FLAVOR == "tablet" && ctx.resources.configuration.smallestScreenWidthDp >= 600)
@@ -86,18 +189,15 @@ class StudioJourneyTest {
                 click("스티커")
                 val flower = readCatalog(ctx).single { it.id == "flower" }
                 click(flower.ko)
-                fun scrollPanel() {
-                    fun scroll(node: AccessibilityNodeInfo?): Boolean {
-                        if (node == null) return false
-                        if (node.isScrollable && node.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) return true
-                        return (0 until node.childCount).any { scroll(node.getChild(it)) }
-                    }
-                    repeat(3) {
-                        scroll(runner.uiAutomation.rootInActiveWindow)
-                        SystemClock.sleep(200)
-                    }
-                }
-                scrollPanel()
+                // Scroll the editor panel itself. Sliders also advertise scroll actions
+                // to accessibility and may consume a forward action without moving the panel.
+                val metrics = ctx.resources.displayMetrics
+                val x = (metrics.widthPixels * .6f).toInt()
+                val from = (metrics.heightPixels * .85f).toInt()
+                val to = (metrics.heightPixels * .36f).toInt()
+                val swipe = runner.uiAutomation.executeShellCommand("input swipe $x $from $x $to 450")
+                android.os.ParcelFileDescriptor.AutoCloseInputStream(swipe).use { it.readBytes() }
+                runner.uiAutomation.waitForIdle(200, 3000)
                 setProgress("회전", 35f)
                 setProgress("크기", .35f)
                 click("뒤로")

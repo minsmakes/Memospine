@@ -242,12 +242,16 @@ internal fun Modifier.bindingShading(wide: Boolean) = drawWithCache {
 }
 
 @Composable
-internal fun Stack(modifier: Modifier, covered: Boolean = true, cloth: Color = Binding.board) {
+internal fun Stack(modifier: Modifier, design: CoverDesign? = null) {
+    val cloth = design?.let { Color(it.color) } ?: Binding.board
     Box(
         modifier
             .shadow(Binding.elevation, Binding.corner)
             .clip(Binding.corner)
-            .linen(if (covered) cloth else Color(0xffc7b699))
+            .linen(cloth)
+    ) {
+        if (design != null) ArtImage(design.material, Modifier.matchParentSize(), cloth)
+        Box(Modifier.matchParentSize()
             .padding(start = 3.dp, end = 4.dp, top = 3.dp, bottom = 4.dp)
             .background(edge, Binding.corner)
             .drawWithCache {
@@ -270,7 +274,8 @@ internal fun Stack(modifier: Modifier, covered: Boolean = true, cloth: Color = B
                     }
                 }
             }
-    )
+        )
+    }
 }
 
 /** Offset silhouettes expose the curved fore edge of each half of the spread. */

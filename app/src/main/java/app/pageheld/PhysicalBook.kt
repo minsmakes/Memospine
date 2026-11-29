@@ -12,7 +12,6 @@ import android.view.TextureView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.*
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -299,6 +298,7 @@ internal fun StudioBook(
     val update by rememberUpdatedState(edit)
     val choose by rememberUpdatedState(select)
     val switch by rememberUpdatedState(flip)
+    var dragging by remember(reversed) { mutableStateOf<CoverLayer?>(null) }
     val angle = orbit ?: rotation.value
     fun layerAt(x: Float, y: Float): CoverLayer? =
         state.layers.asReversed().firstOrNull { layer ->
@@ -312,8 +312,11 @@ internal fun StudioBook(
         val coverFraction = .152f / CLOSED_WIDTH
         val offset = if (reversed) 0f else 1f - coverFraction
         val boardWidth = maxWidth * coverFraction
-        val design = state
-        PhysicalBook(title, front, back, BookPose(yaw = angle), Modifier.fillMaxSize())
+        val design = dragging?.let { active ->
+            state.copy(layers = state.layers.map { if (it.id == active.id) active else it })
+        } ?: state
+        PhysicalBook(title, if (reversed) front else design, if (reversed) design else back,
+            BookPose(yaw = angle), Modifier.fillMaxSize())
         if (abs(angle - target) < 1f)
             design.layers
                 .find { it.id == selected }
@@ -331,17 +334,8 @@ internal fun StudioBook(
                 }
         Spacer(
             Modifier.fillMaxSize()
-                .pointerInput(reversed) {
-                    detectTapGestures { p ->
-                        choose(
-                            layerAt((p.x / size.width - offset) / coverFraction, p.y / size.height)
-                                ?.id
-                                .orEmpty()
-                        )
-                    }
-                }
                 .pointerInput(reversed, motion) {
-                    awaitEachGesture {
+                    try { awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val hit =
                             layerAt(
@@ -382,7 +376,7 @@ internal fun StudioBook(
                                                 ),
                                             angle = (layer.angle + event.calculateRotation()) % 360f,
                                         )
-                                    update(current)
+                                    dragging = current
                                 } else
                                     orbit =
                                         (target +
@@ -397,12 +391,14 @@ internal fun StudioBook(
                                 event.changes.forEach { it.consume() }
                             }
                         } while (event.changes.any { it.pressed })
+                        if (moved) dragging?.let(update) else choose(hit?.id.orEmpty())
+                        dragging = null
                         if (orbit != null) {
                             val next = orbit!! >= 90f
                             orbit = null
                             switch(next)
                         }
-                    }
+                    } } finally { dragging = null; orbit = null }
                 }
         )
     }

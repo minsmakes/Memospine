@@ -196,8 +196,9 @@ internal fun BookStudio(
     }
     val past = remember { mutableStateListOf<StudioState>() }
     val future = remember { mutableStateListOf<StudioState>() }
-    val raw = if (reversed) back else front
-    val design = remember(raw, reversed) { CoverDesign.read(raw, reversed) }
+    // Long-lived gesture callbacks must edit the current layer list, including artwork
+    // added after the pointer handler was installed.
+    val design by remember { derivedStateOf { CoverDesign.read(if (reversed) back else front, reversed) } }
     val obj = design.layers.find { it.id == selected }
     fun snapshot() = StudioState(title, front, back)
     fun apply(state: StudioState) {
