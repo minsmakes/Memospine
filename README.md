@@ -13,6 +13,10 @@
 
 Memospine (메모스파인) is a private Android library for personal journals &amp; memories. Write on ruled ivory paper, keep photos beside your words, and revisit pages by chapter or place. Your notebook stays on your device.
 
+## Physical book release candidate
+
+Build 15 uses the animated Blender book in the Android app. Library displays cached, portrait-oriented books in nine shelf slots. Drag an undecorated part of the cover in Studio to see the other side. Drag a sticker, photograph or frame to reposition it, then choose **Done** to save. The chapter index uses that book’s cover material and color. The Journal keeps its native handwriting surface over the open book. [Model and rendering details](docs/design/v2.0/PHYSICAL_BOOK.md) · [Candidate checks and screenshots](docs/design/v2.0/PHYSICAL_BOOK_QA.md)
+
 ## Memospine 2.0 on tablets
 
 The signed tablet preview is available on GitHub. If you already use Pageheld, export an encrypted backup from **Profile** before installing. Open `Memospine-Tablet.apk` on your tablet and choose **Update** over your current installation. The preview uses the existing app identity and signing certificate. [Tablet preview release](https://github.com/minsmakes/Pageheld/releases/tag/v2.0-rc.1)

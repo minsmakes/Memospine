@@ -1,3 +1,5 @@
+> This report covers build 13. The [physical book candidate report](PHYSICAL_BOOK_QA.md) records the model integration in build 14 and the cover fixes in build 15.
+
 # Memospine. 2.0 release candidate
 
 Min's Makes • 28 November 2026 • Android 9 and later • phone and tablet

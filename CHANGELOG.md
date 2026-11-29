@@ -1,0 +1,16 @@
+# Memospine changelog
+
+## 2.0 · build 15 · release candidate
+
+- Opening a book now carries its saved cover color and material through to the chapter index.
+- Stickers, photo frames and photographs stay visible during a drag. Releasing the layer saves its position in the current Studio edit, and Undo reverses the whole drag.
+
+## 2.0 · build 14 · release candidate
+
+- Library now shows each saved diary as a portrait book with its own cover on a three-by-three shelf.
+- Book Studio uses the Blender model for both covers. Drag empty cover space to rotate the book, or select a layer to move, resize or rotate it.
+- Cotton and gingham join the linen, leather and paper cover materials. Both new swatches come from the supplied asset reference sheet.
+- Shelf selection, opening, closing and tablet page turns use the model or its sampled geometry. The single-notebook phone layout retains its native editor.
+- Existing installations keep their application ID, signing certificate and journal migration path.
+
+[Release notes](docs/design/v2.0/RELEASE_NOTES.md) · [Verification](docs/design/v2.0/PHYSICAL_BOOK_QA.md)

@@ -6,6 +6,12 @@ The prepared release title and annotated tag message are **Memospine. 2.0**. The
 
 Pageheld is becoming Memospine. Your existing notebook, pages, drafts, photographs, locations and chapters move into one book during the update. Your entries keep their original titles.
 
+## Physical book update · build 15
+
+Your journals now have a rounded cloth-covered board, a bound spine and individually layered page edges from the Memospine Blender model. A saved cover appears on the shelf in portrait proportions. Drag across empty cover space to inspect the other side in Studio. The five cover choices are linen, leather, cotton, paper and gingham fabric.
+
+The cover opens along the model’s hinge, and the tablet Journal follows its bent sheet during page turns. The chapter index carries through the cover’s color and material. In Studio, stickers, photos and frames follow your finger while you move them. Photos and handwriting remain editable. The phone keeps its Today screen, single notebook and single-page writing layout. Both installers use version 2.0 with version code 15. [Candidate verification](PHYSICAL_BOOK_QA.md)
+
 ## Tablet edition
 
 Open Library to find your books on three shelves. Swipe sideways or use the arrows to see the next nine books. **New Book** asks for a title, material and color. Tap a book to open it. Long-press its cover, or use **Manage books**, to rename, decorate, move, duplicate its design or delete it. Duplicating a design leaves the original journal entries in their book.

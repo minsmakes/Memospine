@@ -1,0 +1,16 @@
+app/build/outputs/apk/release/v1.9.2/Pageheld.apk
+Signer #1 certificate SHA-256 digest: e8e19f1817016d8eb81247c36e1e6c6f3414ed907a45cdb3cb3271d0d69b0b33
+package: name='app.pageheld' versionCode='12' versionName='1.9.2' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+APK SHA-256: d7566dee790e140d647fc071c4bd0fa70ab7cffe1f7b43319dec260e5f7fb972
+app/build/outputs/apk/release/v2.0-model-candidate/Memospine.apk
+Signer #1 certificate SHA-256 digest: e8e19f1817016d8eb81247c36e1e6c6f3414ed907a45cdb3cb3271d0d69b0b33
+package: name='app.pageheld' versionCode='14' versionName='2.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+APK SHA-256: f70409711d6132476312509360135ddd755102ad71f4263992ca9e3db9b88ed9
+app/build/outputs/apk/release/v1.9.2/Pageheld-Tablet.apk
+Signer #1 certificate SHA-256 digest: e8e19f1817016d8eb81247c36e1e6c6f3414ed907a45cdb3cb3271d0d69b0b33
+package: name='app.pageheld' versionCode='12' versionName='1.9.2' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+APK SHA-256: f51102b7c095313c57ffa0e5e9bfd94e43f803bb04599bb050755d3c85e430e7
+app/build/outputs/apk/release/v2.0-model-candidate/Memospine-Tablet.apk
+Signer #1 certificate SHA-256 digest: e8e19f1817016d8eb81247c36e1e6c6f3414ed907a45cdb3cb3271d0d69b0b33
+package: name='app.pageheld' versionCode='14' versionName='2.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+APK SHA-256: 1bf90c75cd86e868999a3ee2c93d3224550ca8c44210190c9435a202aa36dd42
