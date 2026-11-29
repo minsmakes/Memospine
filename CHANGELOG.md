@@ -1,5 +1,10 @@
 # Memospine changelog
 
+## 2.0 · build 16 · release candidate
+
+- The open Journal gives both pages more width and height. The phone uses the full writing viewport for one page.
+- The tablet navigation follows the reference’s warm paper, olive selected tab and outlined capsules. The writing toolbar sits in a shorter rounded strip above the book.
+
 ## 2.0 · build 15 · release candidate
 
 - Opening a book now carries its saved cover color and material through to the chapter index.

@@ -59,8 +59,8 @@ class StudioJourneyTest {
         val fixture = LibraryBook(title = "Drag check", front = CoverDesign(
             color = coverColors[6], layers = listOf(photo)).encode())
         val catalog = readCatalog(ctx)
-        val korean = ctx.resources.configuration.locales[0].language == "ko"
-        fun label(en: String, ko: String) = if (korean) ko else en
+        lateinit var activityLocale: java.util.Locale
+        fun label(en: String, ko: String) = if (activityLocale.language == "ko") ko else en
         try {
             val stamp = android.graphics.Bitmap.createBitmap(32, 32, android.graphics.Bitmap.Config.ARGB_8888)
             stamp.eraseColor(android.graphics.Color.MAGENTA)
@@ -68,7 +68,9 @@ class StudioJourneyTest {
             stamp.recycle()
             runBlocking { journal.library.insert(fixture) }
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-                scenario.onActivity { host -> host.setContent {
+                scenario.onActivity { host ->
+                    activityLocale = host.resources.configuration.locales[0]
+                    host.setContent {
                     androidx.compose.runtime.CompositionLocalProvider(LocalArtwork provides catalog) {
                         PageheldTheme(journal, emptyMap()) {
                             androidx.compose.foundation.layout.Column {

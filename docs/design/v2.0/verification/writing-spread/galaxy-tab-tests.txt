@@ -1,0 +1,7 @@
+app.pageheld.StudioJourneyTest:.
+app.pageheld.PhysicalJournalTest:..
+app.pageheld.PhysicalBookTest:..
+
+Time: 10.58
+
+OK (5 tests)

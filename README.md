@@ -15,7 +15,7 @@ Memospine (메모스파인) is a private Android library for personal journals &
 
 ## Physical book release candidate
 
-Build 15 uses the animated Blender book in the Android app. Library displays cached, portrait-oriented books in nine shelf slots. Drag an undecorated part of the cover in Studio to see the other side. Drag a sticker, photograph or frame to reposition it, then choose **Done** to save. The chapter index uses that book’s cover material and color. The Journal keeps its native handwriting surface over the open book. [Model and rendering details](docs/design/v2.0/PHYSICAL_BOOK.md) · [Candidate checks and screenshots](docs/design/v2.0/PHYSICAL_BOOK_QA.md)
+Build 16 uses the animated Blender book in the Android app. Library displays cached, portrait-oriented books in nine shelf slots. Drag an undecorated part of the cover in Studio to see the other side. Drag a sticker, photograph or frame to reposition it, then choose **Done** to save. The chapter index uses that book’s cover material and color. The Journal gives the open book a larger writing area beneath the reference’s warm paper and olive tabs. [Model and rendering details](docs/design/v2.0/PHYSICAL_BOOK.md) · [Candidate checks and screenshots](docs/design/v2.0/PHYSICAL_BOOK_QA.md)
 
 ## Memospine 2.0 on tablets
 

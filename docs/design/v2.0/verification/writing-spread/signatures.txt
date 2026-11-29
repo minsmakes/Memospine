@@ -1,0 +1,4 @@
+Pageheld.apk 1.9.2 and Memospine.apk 2.0 (16)
+Signer #1 certificate SHA-256 digest: e8e19f1817016d8eb81247c36e1e6c6f3414ed907a45cdb3cb3271d0d69b0b33
+Pageheld-Tablet.apk 1.9.2 and Memospine-Tablet.apk 2.0 (16)
+Signer #1 certificate SHA-256 digest: e8e19f1817016d8eb81247c36e1e6c6f3414ed907a45cdb3cb3271d0d69b0b33

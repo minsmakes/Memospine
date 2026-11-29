@@ -39,4 +39,4 @@ Cover textures combine the selected material, tint, rules, elastic band and inde
 
 ## Verification
 
-[Build 15 cover fixes, hardware checks and outstanding acceptance checks](PHYSICAL_BOOK_QA.md)
+[Writing layout, cover fixes, hardware checks and outstanding acceptance checks](PHYSICAL_BOOK_QA.md)

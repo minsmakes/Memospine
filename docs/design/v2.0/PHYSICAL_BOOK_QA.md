@@ -1,5 +1,19 @@
 # Memospine 2.0 candidate verification
 
+## Build 16 writing spread
+
+For this release, perform further device operations on the owner's connected Galaxy Tab S8 Ultra. Keep its existing installation and journals in place. The Library reference uses nine portrait slots per page. The larger writing proportions apply to the open Journal.
+
+On the connected Galaxy Tab S8 Ultra, the open book measured 2,800 × 1,446 pixels in the 2,960 × 1,848 landscape capture. The same entry in build 15 occupied 2,044 × 1,375 pixels. The measurement follows the blue binding around the two writing pages. The tablet kept its original install time during the in-place update. [Before](verification/writing-spread/before.jpg) · [After](verification/writing-spread/after.jpg) · [Reference comparison](verification/writing-spread/comparison.jpg)
+
+The Journal fits its open-book render to the writing viewport. The editable pages, pagination and gesture coordinates follow those bounds. On phones, the render uses the right sheet of the model. The closed Library and Studio renders keep the model's original proportions. Tablet tabs use the open-book reference’s sampled paper, capsule and selected-tab colors in the default theme. Five checks passed on the Galaxy Tab, including the expanded sheet bounds, forward and backward page turns, chapter binding colors, independent cover textures, and moving stickers, photographs and frames. [Tablet test results](verification/writing-spread/galaxy-tab-tests.txt)
+
+Both signed installers are in `app/build/outputs/apk/release/v2.0-writing-spread/`. SDK signature verification matched the phone and tablet APKs to the original 1.9.2 signer. Release lint reported zero errors, 15 warnings and one hint per edition. Build 16 remains a candidate pending physical S Pen and palm-rejection verification, sustained frame timing, and the opening-animation content limitation described below. [Checksums](verification/writing-spread/SHA256SUMS.txt) · [Signature verification](verification/writing-spread/signatures.txt)
+
+Before the owner requested physical-tablet-only testing, the signed phone APK passed a direct 1.9.2 upgrade with its saved entry and first-install timestamp intact. The direct signed tablet upgrade was last verified on build 15. The owner's Galaxy Tab has a development-signed installation, which Android can update in place only with a matching signer.
+
+The complete tablet instrumentation run on the Galaxy Tab reported `OK (37 tests)` in 104.7 seconds. The count includes two opt-in capture and fixture cases whose assumptions skipped their bodies. The run used an isolated development installation for archive restoration, locale changes and other fixture writes. The runner and fixture application were removed afterwards. An earlier test run exposed a test-only locale mismatch. The drag test now reads its labels from the activity locale. [Full physical-tablet results](verification/writing-spread/galaxy-tab-full-suite.txt)
+
 ## Build 15 cover fixes
 
 The Galaxy Tab S8 Ultra reproduced a lost sticker in build 14. A drag of a newly added flower removed it from the cover and from the layer list. In build 15 the gesture previews the selected layer on the model, then updates the current editable layer list when the pointer lifts. The chapter index now uses the selected front cover’s material and color.
