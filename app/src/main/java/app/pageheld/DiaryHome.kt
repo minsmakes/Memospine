@@ -619,7 +619,9 @@ private fun ChapterIndex(
     all: (Boolean) -> Unit,
     newStory: () -> Unit,
 ) {
-    BoxWithConstraints(Modifier.fillMaxSize().padding(9.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize()
+        .then(if (LocalTabletLibrary.current) Modifier.libraryPaper() else Modifier)
+        .padding(9.dp)) {
         val wide = maxWidth >= 580.dp
         val locale = LocalConfiguration.current.locales[0]
         val front = LocalBook.current?.front

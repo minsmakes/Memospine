@@ -1,5 +1,25 @@
 # Memospine 2.0 candidate verification
 
+## Build 18 framed photos and cover materials
+
+The Galaxy Tab S8 Ultra ran five focused regression checks and reported 40 cases in the full tablet runner. Two opt-in capture and emulator-fixture cases skipped their bodies. The full run used a separate application ID on the same device to protect the installed journals. The matching development-signed build also updated the existing tablet app in place. No emulator was used for this candidate. [Focused tests](verification/studio-binding/focused-tests.txt) · [Tablet suite](verification/studio-binding/tablet-tests.txt)
+
+In Studio, the test grabbed a photo, then grabbed its taped border, applied Undo and Redo, and saved. Room contained the original photo ID and filename at the expected final position with one attached frame. A separate, empty Polaroid and a moved flower kept their own positions. A rotated, partially transparent frame preserved the aperture after serialization. Backup restoration preserved the frame and remapped the original attachment. The v1.9.2-era database migration ran against representative saved data.
+
+The device GPU compared marked and unmarked covers across all five materials and eight colors. Nine overlapping decorations exercised each edge and corner. With those marks confined to the front, the spine-on, back and open readbacks were identical to the undecorated controls. The five images show the rendering of one book across rotation and opening, with different artwork on the back. Magenta is a synthetic photo used for pixel checks. [Studio screenshot](verification/studio-binding/framed-studio.jpg) · [Model poses rendered on the tablet](verification/studio-binding/model-poses.jpg)
+
+In a separate cold-start check, a book with an older two-layer framed photo was dragged nine times and saved. The test stopped the process and reopened Studio from the shelf. Its photo center before and after restart was pixel (835, 1114). The original file bytes, photo ID and a second book’s design matched. Android reported 261 frames during the drag sequence, with a 20 ms median, 31 ms at the 95th percentile and 26 janky frames. This sample exceeds the 16.7 ms frame budget for 60 FPS. [Restart and frame timing](verification/studio-binding/cold-restart-and-timing.txt)
+
+The phone edition also ran on the Galaxy Tab in a separate installation. Its runner reported 40 cases, including tablet-only and opt-in cases skipped by assumption. A physical phone was not used. [Phone edition on tablet](verification/studio-binding/phone-tests-on-tablet.txt)
+
+Release assembly and the Gradle test and lint tasks completed. The project contains no local JVM unit-test sources. Each edition’s release lint report contains zero errors, 14 warnings and one hint. The original model is packaged in both release APKs. Version 2.0 (18) retains the application ID `app.pageheld`. Local installers are `app/build/outputs/apk/release/v2.0-studio-candidate/Memospine.apk` and `app/build/outputs/apk/release/v2.0-studio-candidate/Memospine-Tablet.apk`. [APK hashes](verification/studio-binding/SHA256SUMS.txt) · [Signer comparison to distributed v1.9.2](verification/studio-binding/signatures.txt)
+
+Production acceptance remains open. The owner's installation uses a development certificate, so a direct signed v1.9.2-to-build-18 tablet update would require a separate compatible installation. Real S Pen pressure and palm rejection, sustained frame pacing and saved journal content during the introductory opening animation still need verification or implementation. The editable journal and animated page turns are covered by separate tests. Previously separated legacy frame and photo layers retain their saved locations.
+
+## Build 17 tablet interface
+
+The default theme continues its beige header through the clock and notification area. The paper behind the shelf stays visible through opening and closing. Writing uses the expanded two-page spread with the global tabs hidden. Returning to Library restores them. Build 17 reported 38 cases on the connected Galaxy Tab. [Six stages of navigation](verification/tablet-draft/tablet-flow.jpg) · [Writing screenshot](verification/tablet-draft/writing.jpg) · [Tablet runner](verification/tablet-draft/galaxy-tab-tests.txt)
+
 ## Build 16 writing spread
 
 For this release, perform further device operations on the owner's connected Galaxy Tab S8 Ultra. Keep its existing installation and journals in place. The Library reference uses nine portrait slots per page. The larger writing proportions apply to the open Journal.

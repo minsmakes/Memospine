@@ -67,7 +67,7 @@ private object BookGraphics {
         handler.postDelayed(retire, 60_000)
     }
 
-    data class Preview(val cover: CoverTexture.Key, val open: Boolean)
+    data class Preview(val cover: CoverTexture.Key, val reverse: CoverTexture.Key, val open: Boolean)
 
     val previews =
         object : LruCache<Preview, Bitmap>(10 * 1024 * 1024) {
@@ -83,10 +83,13 @@ internal fun PhysicalStill(
     modifier: Modifier,
     open: Boolean = false,
     singlePage: Boolean = false,
+    reverse: String = "{}",
 ) {
     val key =
-        remember(title, design, open) {
-            BookGraphics.Preview(CoverTexture.Key(title, design, if (open) 480 else 240), open)
+        remember(title, design, open, reverse) {
+            val width = if (open) 480 else 240
+            BookGraphics.Preview(CoverTexture.Key(title, design, width),
+                CoverTexture.Key(title, CoverDesign.read(reverse, true), width), open)
         }
     var pixels by remember(key) { mutableStateOf(BookGraphics.previews.get(key)) }
     var failed by remember(key) { mutableStateOf(false) }
@@ -97,8 +100,7 @@ internal fun PhysicalStill(
                     withContext(BookGraphics.dispatcher) {
                         BookGraphics.previews.get(key)
                             ?: run {
-                                val texture = CoverTexture.compose(book.context, key.cover)
-                                val skin = BookSkin(texture, texture)
+                                val skin = CoverTexture.skin(book.context, key.cover, key.reverse)
                                 val pose =
                                     if (open) BookPose(open = 1f)
                                     else BookPose(yaw = -13f, pitch = 8f)
@@ -220,11 +222,7 @@ private class BookWindow(context: Context) :
             val ok =
                 try {
                     if (target != null) {
-                        val skin =
-                            BookSkin(
-                                CoverTexture.compose(context, request.front),
-                                CoverTexture.compose(context, request.back),
-                            )
+                        val skin = CoverTexture.skin(context, request.front, request.back)
                         BookGraphics.engine(context).present(target, w, h, request.pose, skin)
                     }
                     target != null

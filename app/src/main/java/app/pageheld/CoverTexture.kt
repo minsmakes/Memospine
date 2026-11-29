@@ -24,6 +24,14 @@ internal object CoverTexture {
         }
     private var catalog: Map<String, Artwork>? = null
 
+    fun skin(context: Context, front: Key, back: Key): BookSkin {
+        val material = front.design.material
+        val color = front.design.color
+        val base = Key("", CoverDesign(material, color, border = "None"), minOf(320, front.width))
+        val reverse = back.copy(design = back.design.copy(material = material, color = color))
+        return BookSkin(compose(context, front), compose(context, reverse), compose(context, base))
+    }
+
     @Synchronized
     fun compose(context: Context, key: Key): Bitmap {
         composites.get(key)?.let {
@@ -40,13 +48,15 @@ internal object CoverTexture {
                     ?.also { sources.put(path, it) }
         }
         val d = key.design
+        val baseKey = Key("", CoverDesign(d.material, d.color, border = "None"), key.width)
         val w = key.width.toFloat()
         val h = (w * .210f / .152f).roundToInt().toFloat()
-        val bitmap = Bitmap.createBitmap(key.width, h.toInt(), Bitmap.Config.ARGB_8888)
+        val bitmap = if (key == baseKey) Bitmap.createBitmap(key.width, h.toInt(), Bitmap.Config.ARGB_8888)
+            else compose(context, baseKey).copy(Bitmap.Config.ARGB_8888, true)
         val canvas = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        canvas.drawColor(d.color)
-        art(d.material, true)?.let { cloth ->
+        if (key == baseKey) canvas.drawColor(d.color)
+        if (key == baseKey) art(d.material, true)?.let { cloth ->
             val tile = if (d.material == "checked_cloth") .34f else .49f
             val scale = w * tile / cloth.width
             paint.shader =
@@ -137,12 +147,15 @@ internal object CoverTexture {
             val width = w * layer.width
             val height = width / layer.ratio
             paint.color = Color.WHITE
-            paint.alpha = (layer.opacity * 255).roundToInt()
+            val layerAlpha = (layer.opacity * 255).roundToInt()
+            val groupedAlpha = layer.frame.isNotEmpty() && layerAlpha < 255
+            paint.alpha = if (groupedAlpha) 255 else layerAlpha
             canvas.save()
             canvas.translate(layer.x * w, layer.y * h)
             canvas.rotate(layer.angle)
             canvas.translate(-width / 2, -height / 2)
             canvas.clipRect(0f, 0f, width, height)
+            if (groupedAlpha) canvas.saveLayerAlpha(0f, 0f, width, height, layerAlpha)
             when (layer.kind) {
                 "text",
                 "title" -> {
@@ -192,21 +205,41 @@ internal object CoverTexture {
                     val image =
                         if (layer.kind == "photo") photo(context, layer.asset, key.width)
                         else art(layer.asset)
+                    val frame = assets[layer.frame]?.takeIf { layer.kind == "photo" && it.opening.size == 8 }
+                    val aperture = RectF(0f, 0f, width, height)
+                    canvas.save()
+                    if (frame != null) {
+                        val mask = Path()
+                        frame.opening.chunked(2).forEachIndexed { index, point ->
+                            val x = point[0] * width
+                            val y = point[1] * height
+                            if (index == 0) mask.moveTo(x, y) else mask.lineTo(x, y)
+                        }
+                        mask.close()
+                        mask.computeBounds(aperture, true)
+                        canvas.clipPath(mask)
+                    }
                     if (image != null) {
-                        val sx = width / image.width
-                        val sy = height / image.height
+                        val sx = aperture.width() / image.width
+                        val sy = aperture.height() / image.height
                         val scale = if (layer.crop) maxOf(sx, sy) else minOf(sx, sy)
-                        val dx = (width - image.width * scale) / 2
-                        val dy = (height - image.height * scale) / 2
+                        val dw = image.width * scale / 2
+                        val dh = image.height * scale / 2
                         canvas.drawBitmap(
                             image,
                             null,
-                            RectF(dx, dy, width - dx, height - dy),
+                            RectF(aperture.centerX() - dw, aperture.centerY() - dh,
+                                aperture.centerX() + dw, aperture.centerY() + dh),
                             paint,
                         )
                     }
+                    canvas.restore()
+                    if (frame != null) art(frame.id)?.let {
+                        canvas.drawBitmap(it, null, RectF(0f, 0f, width, height), paint)
+                    }
                 }
             }
+            if (groupedAlpha) canvas.restore()
             canvas.restore()
         }
         composites.put(key, bitmap)

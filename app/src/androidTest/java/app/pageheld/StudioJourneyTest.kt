@@ -49,6 +49,76 @@ class StudioJourneyTest {
     }
 
     @Test
+    fun tabletChromeAndPaperFollowTheBookIntoAndOutOfWriting() {
+        val ctx = runner.targetContext
+        assumeTrue(BuildConfig.FLAVOR == "tablet" && ctx.resources.configuration.smallestScreenWidthDp >= 600)
+        val db = Room.inMemoryDatabaseBuilder(ctx, NotebookDb::class.java).build()
+        val notebook = Notebook(ctx, db)
+        val diary = LibraryBook(title = "Garden notebook", front = CoverDesign(color = coverColors[6]).encode())
+        try {
+            runBlocking { notebook.library.insert(diary) }
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                var korean = false
+                var statusHeight = 0
+                scenario.onActivity { host ->
+                    korean = host.resources.configuration.locales[0].language == "ko"
+                    statusHeight = host.window.decorView.rootWindowInsets.stableInsetTop
+                    host.setContent { Pageheld(notebook) }
+                }
+                fun shot(name: String): android.graphics.Bitmap {
+                    val image = runner.uiAutomation.takeScreenshot()
+                    if (InstrumentationRegistry.getArguments().getString("captureChrome") == "true") {
+                        java.io.File(ctx.cacheDir, "chrome-$name.png").outputStream().use {
+                            image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                        }
+                    }
+                    return image
+                }
+                fun closeColor(a: Int, b: Int, tolerance: Int) {
+                    for (shift in listOf(0, 8, 16)) {
+                        assertEquals(((a ushr shift) and 255).toDouble(), ((b ushr shift) and 255).toDouble(), tolerance.toDouble())
+                    }
+                }
+                var paperTop = 0
+                // Sample just below the header, outside the board shadow on the chapter index.
+                fun paper(image: android.graphics.Bitmap) = image.getPixel(2, paperTop + 3)
+                fun contains(node: AccessibilityNodeInfo?, label: String): Boolean =
+                    node != null && (node.text?.toString() == label || node.contentDescription?.toString() == label ||
+                        (0 until node.childCount).any { contains(node.getChild(it), label) })
+                fun checkFrame(name: String, expected: Int) {
+                    val image = shot(name)
+                    try { closeColor(expected, paper(image), 12) } finally { image.recycle() }
+                }
+                withControl(diary.title) { true }
+                val shelf = shot("library")
+                val x = shelf.width / 4
+                assertTrue(statusHeight > 0)
+                val header = shelf.getPixel(x, statusHeight + 3)
+                closeColor(shelf.getPixel(x, statusHeight / 2), header, 2)
+                paperTop = (statusHeight + 4 until shelf.height / 3).first { shelf.getPixel(x, it) != header }
+                val expected = paper(shelf)
+                shelf.recycle()
+                click(diary.title)
+                SystemClock.sleep(250)
+                checkFrame("opening", expected)
+                withControl("Manage chapters") { true }
+                checkFrame("index", expected)
+                click(if (korean) "+ 새 이야기" else "+ New story")
+                withControl("Back to chapter") { true }
+                if (android.os.Build.VERSION.SDK_INT >= 33) runner.uiAutomation.clearCache()
+                assertFalse(contains(runner.uiAutomation.rootInActiveWindow, "Profile"))
+                shot("writing").recycle()
+                click(if (korean) "완료" else "Done")
+                withControl("Profile") { true }
+                click(if (korean) "서재" else "Library")
+                checkFrame("closing", expected)
+                withControl(diary.title) { true }
+                checkFrame("returned", expected)
+            }
+        } finally { db.close() }
+    }
+
+    @Test
     fun draggingNewStickerFrameAndPhotoKeepsArtworkVisibleAndSavesEachPosition() {
         val ctx = runner.targetContext
         assumeTrue(BuildConfig.FLAVOR == "tablet" && ctx.resources.configuration.smallestScreenWidthDp >= 600)
@@ -138,13 +208,30 @@ class StudioJourneyTest {
                 add("polaroid")
                 drag(.5f, .58f, .73f, .39f)
                 drag(photo.x, photo.y, .73f, .78f)
+                // Attach a second frame to the selected photo; the first frame stays independent.
+                add("polaroid")
+                drag(.73f, .78f, .37f, .54f)
+                // Grab the taped upper border, outside the photograph opening.
+                drag(.37f, .482f, .57f, .482f)
+                click(label("Undo", "실행 취소"))
+                click(label("Redo", "다시 실행"))
+                waitForArt(.57f, .54f)
+                if (InstrumentationRegistry.getArguments().getString("captureStudio") == "true") {
+                    val shot = runner.uiAutomation.takeScreenshot()
+                    java.io.File(ctx.cacheDir, "framed-studio.png").outputStream().use {
+                        shot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                    }
+                    shot.recycle()
+                }
                 click(label("Done", "완료"))
                 val saved = runBlocking { withTimeout(5000) {
                     journal.library.books().first { it.single().front != fixture.front }.single()
                 } }
                 val layers = CoverDesign.read(saved.front).layers
                 assertEquals(listOf(file.name, "flower", "polaroid"), layers.map { it.asset })
-                for ((layer, target) in layers.zip(listOf(.73f to .78f, .25f to .76f, .73f to .39f))) {
+                assertEquals("polaroid", layers.first().frame)
+                assertTrue(layers.first().crop)
+                for ((layer, target) in layers.zip(listOf(.57f to .54f, .25f to .76f, .73f to .39f))) {
                     assertEquals(target.first, layer.x, .035f)
                     assertEquals(target.second, layer.y, .035f)
                 }
@@ -336,12 +423,12 @@ class StudioJourneyTest {
                         book.library.books().first { it.single().front != initial.front }.single()
                     }
                 }
-                assertEquals("leather", CoverDesign.read(saved.front).material)
+                assertEquals("paper", CoverDesign.read(saved.front).material)
                 assertEquals(2, CoverDesign.read(saved.front).layers.count { it.asset == "flower" })
                 assertEquals("paper", CoverDesign.read(saved.back, true).material)
                 click(initial.title, true)
                 click("Customize or rename")
-                click("Paper")
+                click("Leather")
                 click("‹ Library")
                 click("Discard")
                 assertEquals(saved, runBlocking { book.library.books().first().single() })

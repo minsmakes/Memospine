@@ -155,6 +155,7 @@
       "name": "Polaroid frame",
       "nameKo": "폴라로이드 프레임",
       "path": "frames/polaroid.webp",
+      "opening": [0.086, 0.181, 0.893, 0.145, 0.909, 0.749, 0.110, 0.782],
       "width": 512,
       "height": 436,
       "transparent": true,

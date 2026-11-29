@@ -296,8 +296,11 @@ class LibraryTest {
             assertEquals(listOf(photo.id,frame.id),framed.map {it.id})
             assertTrue(framed.first().crop)
             assertEquals(photo.x,framed.last().x)
-            assertEquals(framed,CoverDesign.read(CoverDesign(layers=framed).encode()).layers)
-            val design = CoverDesign(layers = listOf(flower, flower.copy(id = uid()), photo))
+            val restoredFrame = CoverDesign.read(CoverDesign(layers=framed).encode()).layers.single()
+            assertEquals(photo.id, restoredFrame.id)
+            assertEquals(frame.asset, restoredFrame.frame)
+            assertEquals(photo.asset, restoredFrame.asset)
+            val design = CoverDesign(layers = listOf(flower, flower.copy(id = uid()), restoredFrame))
             val a =
                 LibraryBook(
                     title = "Journal",
@@ -334,6 +337,7 @@ class LibraryTest {
             assertEquals(design.layers.take(2), front.layers.take(2))
             assertEquals("leather", CoverDesign.read(restored.last().back).material)
             copy = File(mediaDir(target), front.layers.last().asset)
+            assertEquals(frame.asset, front.layers.last().frame)
             assertNotEquals(original.name, copy.name)
             assertArrayEquals(original.readBytes(), copy.readBytes())
             val layer =

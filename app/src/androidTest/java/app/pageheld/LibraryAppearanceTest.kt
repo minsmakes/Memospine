@@ -56,7 +56,7 @@ class LibraryAppearanceTest {
                             }
                             if(android.os.Build.VERSION.SDK_INT>=33) runner.uiAutomation.clearCache()
                             val hasBook=contains(runner.uiAutomation.rootInActiveWindow)
-                            val rgb=palette.background.toArgb()
+                            val rgb=if (palette == NotebookPalette.Sage) 0xfff3ece6.toInt() else palette.background.toArgb()
                             matched=hasBook &&
                                     (0 until image.height / 3).any { y ->
                                         image.getPixel(image.width / 4, y) == rgb

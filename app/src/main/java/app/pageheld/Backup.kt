@@ -308,7 +308,10 @@ internal suspend fun restore(book: Notebook, uri: Uri, password: String) {
                     layers =
                         design.layers.map { layer ->
                             when (layer.kind) {
-                                "photo" -> layer.copy(asset = copyFile(layer.asset))
+                                "photo" -> {
+                                    require(layer.frame.isEmpty() || catalog[layer.frame]?.category == "frames")
+                                    layer.copy(asset = copyFile(layer.asset))
+                                }
                                 "art" -> layer.also { require(catalog.containsKey(it.asset)) }
                                 else -> layer
                             }

@@ -23,6 +23,7 @@ internal data class Artwork(
     val path: String,
     val neutral: String?,
     val ratio: Float,
+    val opening: List<Float> = emptyList(),
 )
 
 internal fun readCatalog(context: Context): List<Artwork> {
@@ -40,6 +41,7 @@ internal fun readCatalog(context: Context): List<Artwork> {
             j.getString("path"),
             j.optString("tintSource").ifBlank { null },
             j.getInt("width").toFloat() / j.getInt("height"),
+            j.optJSONArray("opening")?.let { p -> List(8) { p.getDouble(it).toFloat() } }.orEmpty(),
         )
     }
 }
@@ -50,7 +52,7 @@ internal val LocalArtwork = staticCompositionLocalOf { emptyList<Artwork>() }
 internal fun CoverLayer.displayName(bookTitle: String): String =
     when (kind) {
         "title" -> bookTitle
-        "photo" -> wording("Photo", "사진")
+        "photo" -> if (frame.isEmpty()) wording("Photo", "사진") else wording("Framed photo", "액자 사진")
         "art" -> LocalArtwork.current.find { it.id == asset }?.let { wording(it.en, it.ko) }
             ?: wording("Artwork", "장식")
         else -> asset.take(24)

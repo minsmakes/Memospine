@@ -68,7 +68,10 @@ internal fun TabletLibrary(book: Notebook, prefs: Map<String, String>) {
         LocalBook provides current,
     ) {
         if (screen == "Closing" && current != null) {
-            OpeningBook(book, current, motion, closing = true) { screen = "Library" }
+            Column(Modifier.fillMaxSize()) {
+                NavigationHeader("Library", ::navigate)
+                OpeningBook(book, current, motion, closing = true) { screen = "Library" }
+            }
         } else if (screen in listOf("Library", "Studio") || current == null) {
             Column(
                 Modifier.fillMaxSize()
@@ -275,16 +278,7 @@ private fun Bookshelf(
     LaunchedEffect(pager) {
         snapshotFlow { pager.settledPage }.collect { book.setting("shelfPage", it.toString()) }
     }
-    BoxWithConstraints(
-        Modifier.fillMaxSize().onGloballyPositioned { rootOrigin=it.boundsInRoot().topLeft }
-            .paper("Blank", androidx.compose.ui.graphics.lerp(notebookBackground, ivory, .53f))
-            .drawWithCache {
-                val light = Brush.linearGradient(
-                    listOf(Color(0xffefcca6).copy(.16f), Color.Transparent, Color(0xffaa8962).copy(.09f)),
-                    Offset.Zero, Offset(size.width, size.height))
-                onDrawBehind { drawRect(light) }
-            }
-    ) {
+    BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { rootOrigin=it.boundsInRoot().topLeft }.libraryPaper()) {
         val w = maxWidth
         val h = maxHeight
         Box(
@@ -355,6 +349,7 @@ private fun Bookshelf(
                                                     onClick = { if(motion && bounds.containsKey(b.id)) lifting=b else open(b) },
                                                 )
                                                 .semantics { contentDescription = b.title },
+                                            reverse = b.back,
                                         )
                                     }
                                 }
@@ -420,13 +415,22 @@ private fun Bookshelf(
             val startH = with(density) { rect.height.toDp() }
             val endH = minOf(h*.90f,w*CLOSED_HEIGHT/OPEN_WIDTH)
             val endW = endH*CLOSED_WIDTH/CLOSED_HEIGHT
-            Spacer(Modifier.fillMaxSize().background(notebookBackground.copy(alpha=p*.94f)).clickable { })
+            Spacer(Modifier.fillMaxSize().graphicsLayer { alpha = p }.libraryPaper().clickable { })
             PhysicalStill(book,chosen.title,remember(chosen.front) { CoverDesign.read(chosen.front) },
                 Modifier.offset(startX*(1f-p)+(w-endW)/2*p,startY*(1f-p)+(h-endH)/2*p)
-                    .size(startW*(1f-p)+endW*p,startH*(1f-p)+endH*p))
+                    .size(startW*(1f-p)+endW*p,startH*(1f-p)+endH*p), reverse = chosen.back)
         }
     }
 }
+
+@Composable
+internal fun Modifier.libraryPaper(): Modifier =
+    paper("Blank", lerp(notebookBackground, ivory, .53f)).drawWithCache {
+        val light = Brush.linearGradient(
+            listOf(Color(0xffefcca6).copy(.16f), Color.Transparent, Color(0xffaa8962).copy(.09f)),
+            Offset.Zero, Offset(size.width, size.height))
+        onDrawBehind { drawRect(light) }
+    }
 
 @Composable
 private fun Shelf(modifier: Modifier) {
@@ -477,11 +481,11 @@ internal fun OpeningBook(book: Notebook, identity: LibraryBook, motion: Boolean,
         complete()
     }
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Desk()
+        if (LocalTabletLibrary.current) Spacer(Modifier.fillMaxSize().libraryPaper()) else Desk()
         val h = minOf(maxHeight * .90f, maxWidth * CLOSED_HEIGHT / OPEN_WIDTH)
         val p = progress.value
         if(!ready) PhysicalStill(book,identity.title,remember(identity.front) { CoverDesign.read(identity.front) },
-            Modifier.size(h*(if(closing) OPEN_WIDTH else CLOSED_WIDTH)/CLOSED_HEIGHT,h),open=closing)
+            Modifier.size(h*(if(closing) OPEN_WIDTH else CLOSED_WIDTH)/CLOSED_HEIGHT,h),open=closing, reverse=identity.back)
         PhysicalBook(identity.title, remember(identity.front) { CoverDesign.read(identity.front) },
             remember(identity.back) { CoverDesign.read(identity.back, true) }, BookPose(open = p),
             Modifier.size(h * OPEN_WIDTH / CLOSED_HEIGHT, h)) { ready = true }

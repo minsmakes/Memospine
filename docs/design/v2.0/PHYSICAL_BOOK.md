@@ -37,6 +37,16 @@ A dedicated OpenGL ES 3 renderer handles the supplied model. This keeps camera f
 
 Cover textures combine the selected material, tint, rules, elastic band and independently stored decoration layers. Position, crop, scale, rotation, lettering, opacity and stacking order come from the saved cover document. Photos and fonts are loaded from the existing private stores. Composited pixels and model previews are disposable. Ink events, drafts, media and backups continue through the existing editors and persistence paths. This candidate requires no additional database migration beyond the existing 1.9.2-to-Library migration.
 
+## Build 18 cover surfaces and framed photos
+
+Studio previously inserted a fitted photo and the Polaroid as two independent layers. Each had its own hit box, position and history entry. In `CoverDesign.kt` the photo now owns an optional frame asset ID. One layer provides the ID, z-order, center, rotation, width, opacity and crop mode. `BookStudio.kt` attaches a frame to a selected photo or a newly imported photo to a selected frame. The existing Studio hit test and selection outline use the dimensions of the complete piece. Moving, duplicating, deleting and undoing the layer use the same data as saving it.
+
+`Artwork.kt` reads the aperture from the asset catalog. `CoverTexture.kt` clips the source image to the measured four corners and paints the frame, tape and shadow in the same local coordinates. Photo files remain independent editable attachments. `Backup.kt` remaps the photo filename and preserves the frame. Reading an old cover joins the exact adjacent aligned pair that earlier Studio builds generated. If the pair was subsequently separated or independently edited, its saved positions take precedence. No Room migration is required.
+
+The former shader sampled a vertical strip of the decorated front cover for the board edges and spine. Front and back also accepted different underlying materials. `BookGpu.kt` now assigns the two exterior planar faces their own decorated textures. The front and back share an index accessor in the GLB, so the face partition is cached by the position accessor for each board. All remaining board triangles, the flexible binding and the spine sample a clean material texture in local model coordinates. Paper retains the authored page and edge material assignments. Studio resolves the book’s exterior from the saved front material and color and saves both sides together when either control changes. Face artwork remains independently editable.
+
+`PhysicalBook.kt`, `TabletLibrary.kt` and `WritingSpread.kt` pass both designs through the same skin composer. Static previews and real-time Studio use the same binding. The material base is cached independently of the moving artwork. Build 18 uses the supplied GLB and its original camera, geometry and animation tracks.
+
 ## Verification
 
 [Writing layout, cover fixes, hardware checks and outstanding acceptance checks](PHYSICAL_BOOK_QA.md)

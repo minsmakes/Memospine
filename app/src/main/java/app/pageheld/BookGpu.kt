@@ -15,7 +15,7 @@ import kotlin.math.*
 
 internal data class BookPose(val open: Float = 0f, val yaw: Float = 0f, val pitch: Float = 0f)
 
-internal data class BookSkin(val front: Bitmap, val back: Bitmap)
+internal data class BookSkin(val front: Bitmap, val back: Bitmap, val binding: Bitmap)
 
 internal const val CLOSED_WIDTH = .16045f
 internal const val CLOSED_HEIGHT = .210f
@@ -36,8 +36,10 @@ internal class BookGpu(context: Context) {
     private val program: Int
     private val buffers = mutableMapOf<Int, Int>()
     private val uniforms = mutableMapOf<String, Int>()
-    private val tex = IntArray(2)
-    private val last = arrayOfNulls<Bitmap>(2)
+    private val tex = IntArray(3)
+    private val last = arrayOfNulls<Bitmap>(3)
+    private data class BoardElements(val buffer: Int, val faceCount: Int)
+    private val boards = mutableMapOf<Int, BoardElements>()
     private val translations = model.nodes.map { it.translation.copyOf() }
     private val rotations = model.nodes.map { floatArrayOf(0f, 0f, 0f, 1f) }
     private val weights =
@@ -105,7 +107,7 @@ internal class BookGpu(context: Context) {
         check(status[0] == GL_TRUE) { glGetProgramInfoLog(program) }
         glUseProgram(program)
         glEnable(GL_DEPTH_TEST)
-        glGenTextures(2, tex, 0)
+        glGenTextures(tex.size, tex, 0)
     }
 
     private fun current(surface: EGLSurface) = check(eglMakeCurrent(display, surface, surface, egl))
@@ -145,7 +147,7 @@ internal class BookGpu(context: Context) {
         glFinish()
         glBindBuffer(GL_ARRAY_BUFFER, 0)
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0)
-        val ids = buffers.values.toIntArray()
+        val ids = (buffers.values + boards.values.map { it.buffer }).toIntArray()
         glDeleteBuffers(ids.size, ids, 0)
         glDeleteTextures(tex.size, tex, 0)
         glUseProgram(0)
@@ -200,8 +202,9 @@ internal class BookGpu(context: Context) {
         GLUtils.texImage2D(GL_TEXTURE_2D, 0, bitmap, 0)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+        val wrap = if (unit == 2) GL_MIRRORED_REPEAT else GL_CLAMP_TO_EDGE
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap)
         glGenerateMipmap(GL_TEXTURE_2D)
         last[unit] = bitmap
     }
@@ -212,8 +215,10 @@ internal class BookGpu(context: Context) {
         glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
         upload(0, skin.front)
         upload(1, skin.back)
+        upload(2, skin.binding)
         glUniform1i(uniform("frontCover"), 0)
         glUniform1i(uniform("backCover"), 1)
+        glUniform1i(uniform("binding"), 2)
         val time = BookModel.CLOSED + (BookModel.OPEN - BookModel.CLOSED) * pose.open
         for (track in model.tracks) {
             val out =
@@ -258,7 +263,6 @@ internal class BookGpu(context: Context) {
                 "Cover_Back" -> 2
                 else -> 0
             }
-        glUniform1i(uniform("side"), side)
         for (p in node.primitives) {
             attribute(0, p.pos, 3)
             attribute(1, p.normal, 3)
@@ -280,12 +284,50 @@ internal class BookGpu(context: Context) {
             }
             glUniform3fv(uniform("weights"), 1, influence, 0)
             glUniform1i(uniform("material"), p.material)
-            val mat = model.materials[p.material]
+            val mat = model.materials[if (p.material == 0) 1 else p.material]
             glUniform3f(uniform("finish"), mat.roughness, mat.sheen, mat.specular)
-            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpuBuffer(p.index, GL_ELEMENT_ARRAY_BUFFER))
-            glDrawElements(GL_TRIANGLES, p.count, p.indexType, 0)
+            glUniform1i(uniform("side"), side)
+            if (side == 0) {
+                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpuBuffer(p.index, GL_ELEMENT_ARRAY_BUFFER))
+                glDrawElements(GL_TRIANGLES, p.count, p.indexType, 0)
+            } else {
+                val board = boards.getOrPut(p.pos) { partitionBoard(p, side) }
+                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, board.buffer)
+                glDrawElements(GL_TRIANGLES, board.faceCount, GL_UNSIGNED_INT, 0)
+                glUniform1i(uniform("side"), 0)
+                glDrawElements(GL_TRIANGLES, p.count - board.faceCount, GL_UNSIGNED_INT, board.faceCount * 4)
+            }
         }
         for (child in node.children) drawNode(child, world[i])
+    }
+
+    // The exported board uses one primitive for its face, curved bevel and thickness.
+    // Keep the original triangles and winding. Only triangles on the outer plane receive art.
+    private fun partitionBoard(p: BookModel.Primitive, side: Int): BoardElements {
+        val positions = model.accessor(p.pos).asFloatBuffer()
+        val indices = model.accessor(p.index)
+        fun index(i: Int) = if (p.indexType == GL_UNSIGNED_SHORT) indices.getShort(i * 2).toInt() and 65535 else indices.getInt(i * 4)
+        val output = ByteBuffer.allocateDirect(p.count * 4).order(ByteOrder.nativeOrder()).asIntBuffer()
+        var face = 0
+        var shell = p.count
+        val plane = if (side == 1) .003f else -.003f
+        fun onFace(v: Int) = abs(positions[v * 3 + 1] - plane) < .00000005f
+        for (i in 0 until p.count step 3) {
+            val a = index(i)
+            val b = index(i + 1)
+            val c = index(i + 2)
+            val start = if (onFace(a) && onFace(b) && onFace(c)) face.also { face += 3 }
+                else { shell -= 3; shell }
+            output.put(start, a)
+            output.put(start + 1, b)
+            output.put(start + 2, c)
+        }
+        check(face == shell && face in 1 until p.count)
+        val id = IntArray(1)
+        glGenBuffers(1, id, 0)
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, id[0])
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, p.count * 4, output, GL_STATIC_DRAW)
+        return BoardElements(id[0], face)
     }
 }
 
@@ -307,8 +349,8 @@ uniform vec4 orbit;
 uniform float centerX;
 out vec2 uv;
 out vec3 lightNormal;
-out float outerNormal;
-out float altitude;
+out vec3 restPosition;
+out vec3 restNormal;
 vec3 rotateView(vec3 p) {
     float x = orbit.x*p.x+orbit.y*p.y;
     float y = -orbit.y*p.x+orbit.x*p.y;
@@ -318,12 +360,12 @@ void main() {
     vec3 pos = position + dp0*weights.x + dp1*weights.y + dp2*weights.z;
     vec3 n = normal + dn0*weights.x + dn1*weights.y + dn2*weights.z;
     vec3 p = (world*vec4(pos,1.)).xyz;
-    altitude = p.y;
+    restPosition = position;
+    restNormal = normal;
     vec3 v = rotateView(p-vec3(centerX,.0125,0.));
     gl_Position = vec4(v.x*scale.x,v.z*scale.y,-v.y*3.,1.);
     lightNormal = rotateView(mat3(world)*n);
     uv = texcoord;
-    outerNormal = normal.y;
 }
 """
 
@@ -332,21 +374,29 @@ private const val FRAGMENT =
 precision highp float;
 in vec2 uv;
 in vec3 lightNormal;
-in float outerNormal;
-in float altitude;
+in vec3 restPosition;
+in vec3 restNormal;
 uniform int material;
 uniform int side;
 uniform vec3 finish;
 uniform sampler2D frontCover;
 uniform sampler2D backCover;
+uniform sampler2D binding;
 out vec4 pixel;
 void main() {
     vec3 n = normalize(lightNormal);
     vec3 base = vec3(.75,.71,.58);
-    if(material==1) {
-        if(side==1 && outerNormal>.45) base=texture(frontCover,uv).rgb;
-        else if(side==2 && outerNormal<-.45) base=texture(backCover,vec2(1.-uv.x,uv.y)).rgb;
-        else base=texture(frontCover,vec2(.025,uv.y)).rgb*.91;
+    if(material==1 || material==0) {
+        if(side==1) base=texture(frontCover,uv).rgb;
+        else if(side==2) base=texture(backCover,vec2(1.-uv.x,uv.y)).rgb;
+        else {
+            vec3 w=pow(abs(restNormal),vec3(4.));
+            w/=max(dot(w,vec3(1.)),.00001);
+            vec3 p=restPosition+vec3(0.,0.,.105);
+            vec2 board=vec2(.152,.210);
+            base=w.x*texture(binding,p.yz/board).rgb+w.y*texture(binding,p.xz/board).rgb
+                +w.z*texture(binding,p.xy/board).rgb;
+        }
     } else if(material==2) base=vec3(.985,.954,.873);
     else if(material==3) base=vec3(.85,.80,.69);
     vec3 l=normalize(vec3(-.42,.86,-.32));

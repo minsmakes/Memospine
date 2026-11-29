@@ -56,7 +56,8 @@ internal fun WritingSpread(
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     BoxWithConstraints(
-        Modifier.fillMaxSize().motionEventSpy(session::observeInput).background(Binding.desk)
+        Modifier.fillMaxSize().motionEventSpy(session::observeInput)
+            .then(if (LocalTabletLibrary.current) Modifier.libraryPaper() else Modifier.background(Binding.desk))
     ) {
         val tabletBook = LocalTabletLibrary.current
         val identity=LocalBook.current
@@ -198,7 +199,7 @@ internal fun WritingSpread(
                     .padding(horizontal = inset, vertical = verticalInset)
             ) {
                 PhysicalStill(session.book, identity?.title.orEmpty(), cover, Modifier.fillMaxSize(),
-                    open = true, singlePage = !wide)
+                    open = true, singlePage = !wide, reverse = identity?.back ?: "{}")
                 Box(
                     Modifier.fillMaxSize()
                         .padding(horizontal = sideTrim, vertical = trim)

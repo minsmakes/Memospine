@@ -857,7 +857,6 @@ internal fun DiaryEditor(
         }
     }
     Column(Modifier.fillMaxSize().background(if (tablet) navPaper else notebookBackground)) {
-        if(tablet) NavigationHeader("Library") { tab -> leave { model.clear(); navigate(tab) } }
         EditorControls(header, tools)
         WritingSpread(
             session,

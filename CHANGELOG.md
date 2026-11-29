@@ -1,5 +1,17 @@
 # Memospine changelog
 
+## 2.0 · build 18 · release candidate
+
+- A framed cover photo, its taped border and its shadow share one layer. Move, resize, rotate, reorder or undo them together. The original photo stays in the library backup.
+- The binding and rounded board edges use the book’s selected material and color. Each cover keeps its own title and decorations, including when a sticker extends beyond a corner.
+- Existing matching photo-and-frame pairs reopen as one layer. Standalone frames and individually positioned legacy artwork retain their saved placements.
+
+## 2.0 · build 17 · tablet release draft
+
+- The Android clock, date and battery indicators share the tablet header’s paper color.
+- Opening a diary and returning it to the shelf keep the Library’s paper background throughout the animation.
+- The global navigation tabs move out of the way while editing an entry or draft. Back and Done remain beside the writing tools, and the tabs return after leaving the editor.
+
 ## 2.0 · build 16 · release candidate
 
 - The open Journal gives both pages more width and height. The phone uses the full writing viewport for one page.

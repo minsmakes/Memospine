@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
@@ -24,7 +25,7 @@ class MainActivity : ComponentActivity() {
             requestedOrientation =
                 android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         }
-        enableEdgeToEdge()
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
         setContent { Pageheld(Notebook.get(this)) }
     }
 }
@@ -39,7 +40,11 @@ fun Pageheld(book: Notebook) {
     PageheldTheme(book, preferences.orEmpty()) {
         if (preferences != null) {
             if (BuildConfig.FLAVOR == "tablet" && androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600) {
-                TabletLibrary(book, preferences.orEmpty())
+                Box(Modifier.fillMaxSize().background(navPaper)
+                    .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
+                    .libraryPaper()) {
+                    TabletLibrary(book, preferences.orEmpty())
+                }
             } else {
                 LaunchedEffect(book) { book.library.ensure(LibraryBook(id=LEGACY_BOOK,title="Memospine.")) }
                 val data by remember(book) { book.library.pages(LEGACY_BOOK) }.collectAsState(initial = null)

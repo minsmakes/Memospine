@@ -1,0 +1,11 @@
+Galaxy Tab S8 Ultra, build 18, isolated tablet installation.
+Aligned legacy photo and Polaroid were moved as one decoration, saved in Studio, force-stopped and reopened.
+Original attachment bytes, photo ID and independent second book matched before and after.
+Photo center in device pixels: original (728, 1038); after drag (835, 1114); after cold restart (835, 1114).
+Android gfxinfo across nine 280 ms Studio drags, including the pause after the last drag:
+Total frames rendered: 261
+Janky frames: 26 (9.96%)
+50th percentile: 20ms
+90th percentile: 26ms
+95th percentile: 31ms
+99th percentile: 48ms

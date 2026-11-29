@@ -1,12 +1,103 @@
 package app.pageheld
 
+import android.graphics.Bitmap
 import android.graphics.Color
+import java.io.File
+import kotlin.math.roundToInt
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
 import org.junit.Test
 
 class PhysicalBookTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Test
+    fun framedPhotoKeepsItsApertureAndTransformAfterReload() {
+        val frame = readCatalog(context).single { it.id == "polaroid" }
+        val frames = mapOf(frame.id to frame)
+        val image = Bitmap.createBitmap(150, 60, Bitmap.Config.ARGB_8888)
+        image.eraseColor(Color.MAGENTA)
+        val folder = File(context.filesDir, "attachments").apply { mkdirs() }
+        val file = File(folder, uid() + ".photo")
+        val photo = CoverLayer(kind = "photo", asset = file.name, ratio = 2.5f, crop = true)
+        val holder = CoverLayer(kind = "art", asset = frame.id, ratio = frame.ratio,
+            x = .32f, y = .42f, width = .54f, angle = 90f, opacity = .9f)
+        try {
+            file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            val grouped = listOf(holder).placeOnCover(photo, holder.id, frames).single()
+            assertEquals(holder.id, grouped.id)
+            assertEquals(holder.opacity, grouped.opacity)
+            assertTrue(grouped.crop)
+            val front = CoverDesign(color = coverColors[6], border = "None", layers = listOf(grouped))
+            val restored = CoverDesign.read(front.encode())
+            assertEquals(front, restored)
+            val texture = CoverTexture.compose(context, CoverTexture.Key("", restored, 320))
+            fun pixel(u: Float, v: Float): Int {
+                val w = texture.width * grouped.width
+                val h = w / grouped.ratio
+                // Apply the same 90-degree pivot in physical pixels to a point inside the frame.
+                val x = texture.width * grouped.x - (v - .5f) * h
+                val y = texture.height * grouped.y + (u - .5f) * w
+                return texture.getPixel(x.roundToInt(), y.roundToInt())
+            }
+            val center = pixel(.5f, .5f)
+            assertTrue(Color.red(center) > 190 && Color.blue(center) > 190 && Color.green(center) < 70)
+            assertTrue(Color.green(pixel(.5f, .88f)) > 175)
+            assertTrue(Color.red(pixel(.01f, .98f)) < 175)
+            assertTrue(file.length() > 0)
+            val decorations = listOf(grouped, CoverLayer(kind = "art", asset = "flower", x = 1f, y = 0f),
+                CoverLayer(kind = "art", asset = "gingham", x = 0f, y = .70f, angle = -24f),
+                CoverLayer(kind = "title", asset = "", x = .5f, y = .85f, width = .63f, ratio = 3f))
+            val design = restored.copy(material = "checked_cloth", layers = decorations)
+            val skin = CoverTexture.skin(context, CoverTexture.Key("Memospine", design, 320),
+                CoverTexture.Key("", CoverDesign(layers = listOf(CoverLayer(kind = "art", asset = "leaf"))), 320))
+            val gpu = BookGpu(context)
+            try {
+                val poses = listOf(BookPose(), BookPose(yaw = -42f, pitch = 12f), BookPose(yaw = 180f),
+                    BookPose(open = .48f, pitch = 8f), BookPose(open = 1f))
+                val initial = gpu.snapshot(320, 360, poses.first(), skin)
+                for ((i, pose) in poses.withIndex()) {
+                    val frameImage = gpu.snapshot(320, 360, pose, skin)
+                    if (i > 0) assertFalse(initial.sameAs(frameImage))
+                    if (InstrumentationRegistry.getArguments().getString("captureStudio") == "true")
+                        File(context.cacheDir, "framed-pose-$i.png").outputStream().use {
+                            frameImage.compress(Bitmap.CompressFormat.PNG, 100, it)
+                        }
+                    frameImage.recycle()
+                }
+                assertTrue(initial.sameAs(gpu.snapshot(320, 360, poses.first(), skin)))
+                initial.recycle()
+            } finally { gpu.close() }
+        } finally { image.recycle(); file.delete() }
+    }
+
+    @Test
+    fun decoratedFacesCannotTintTheBindingOrTheOppositeFace() {
+        val materials = readCatalog(context).filter { it.category == "materials" }
+        val gpu = BookGpu(context)
+        try {
+            for (material in materials) for (color in coverColors) {
+                val front = CoverDesign(material = material.id, color = color, border = "None")
+                fun skin(design: CoverDesign) = CoverTexture.skin(context,
+                    CoverTexture.Key("", design, 96), CoverTexture.Key("", CoverDesign(color = Color.BLUE, border = "None"), 96))
+                val plain = skin(front)
+                assertTrue(plain.front.sameAs(plain.back))
+                val edge = listOf(0f, .5f, 1f).flatMap { x -> listOf(0f, .5f, 1f).map { y ->
+                    CoverLayer(kind = "art", asset = if (y == .5f) "gingham" else "flower", x=x, y=y, width=.65f, angle=27f)
+                } }
+                val marked = skin(front.copy(layers=edge))
+                assertFalse(plain.front.sameAs(marked.front))
+                assertTrue(plain.binding.sameAs(marked.binding))
+                for (pose in listOf(BookPose(yaw=90f), BookPose(yaw=180f), BookPose(open=1f))) {
+                    val before=gpu.snapshot(104, 124, pose, plain)
+                    val after=gpu.snapshot(104, 124, pose, marked)
+                    assertTrue("Face leaked at $pose on ${material.id}", before.sameAs(after))
+                    before.recycle()
+                    after.recycle()
+                }
+            }
+        } finally { gpu.close() }
+    }
 
     @Test
     fun authoredGeometryAndReversibleLeaf() {
@@ -57,7 +148,7 @@ class PhysicalBookTest {
         assertFalse(original.sameAs(marked))
         val book = BookGpu(context)
         try {
-            val skin = BookSkin(marked, texture(back))
+            val skin = BookSkin(marked, texture(back), original)
             fun render(pose: BookPose) = book.snapshot(192, 252, pose, skin)
             val closed = render(BookPose())
             val reversed = render(BookPose(yaw = 180f))

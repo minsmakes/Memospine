@@ -31,6 +31,7 @@ internal data class CoverLayer(
     val color: Int = 0xff433d30.toInt(),
     val align: String = "Center",
     val crop: Boolean = false,
+    val frame: String = "",
 ) {
     fun encode() =
         JSONObject()
@@ -47,6 +48,7 @@ internal data class CoverLayer(
             .put("color", color)
             .put("align", align)
             .put("crop",crop)
+            .apply { if (frame.isNotEmpty()) put("frame", frame) }
 
     companion object {
         fun read(j: JSONObject): CoverLayer {
@@ -66,13 +68,49 @@ internal data class CoverLayer(
                     j.optInt("color", 0xff433d30.toInt()),
                     j.optString("align", "Center"),
                     j.optBoolean("crop"),
+                    j.optString("frame"),
                 )
                 .also {
                     require(it.kind in setOf("title", "text", "art", "photo"))
+                    require(it.frame.isEmpty() || it.kind == "photo")
                     if (it.kind == "photo") require(photoName.matches(it.asset))
                 }
         }
     }
+}
+
+/** Cover photos own their frame. The source file stays a normal photo attachment. */
+internal fun List<CoverLayer>.placeOnCover(art: CoverLayer, selected: String, frames: Map<String, Artwork>): List<CoverLayer> {
+    val anchor = find { it.id == selected } ?: return this + art
+    val pair = when {
+        anchor.kind == "photo" && art.kind == "art" && art.asset in frames -> {
+            val xs = frames.getValue(art.asset).opening.filterIndexed { i, _ -> i % 2 == 0 }
+            val width = if (anchor.frame.isEmpty()) (anchor.width / (xs.max() - xs.min())).coerceAtMost(2f) else anchor.width
+            anchor.copy(frame = art.asset, width = width, ratio = art.ratio, crop = anchor.frame.isEmpty() || anchor.crop)
+        }
+        anchor.kind == "art" && anchor.asset in frames && art.kind == "photo" ->
+            art.copy(id = anchor.id, frame = anchor.asset, x = anchor.x, y = anchor.y,
+                width = anchor.width, angle = anchor.angle, ratio = anchor.ratio, opacity = anchor.opacity, crop = true)
+        else -> return this + art
+    }
+    return map { if (it.id == selected) pair else it }
+}
+
+// Older Studio builds emitted this exact adjacent pair when fitting the supplied frame.
+// Free-standing, repositioned or reordered artwork remains independently editable.
+private fun List<CoverLayer>.restoreCoverGroups(): List<CoverLayer> {
+    val result = mutableListOf<CoverLayer>()
+    for (layer in this) {
+        val photo = result.lastOrNull()
+        if (photo != null && photo.kind == "photo" && photo.frame.isEmpty() && photo.crop &&
+            photo.ratio == 1.47f && layer.kind == "art" && layer.asset == "polaroid" &&
+            photo.x == layer.x && photo.y == layer.y && photo.angle == layer.angle &&
+            photo.opacity == 1f && layer.opacity == 1f &&
+            kotlin.math.abs(photo.width - .84f * layer.width) < .00001f) {
+            result[result.lastIndex] = photo.copy(frame = layer.asset, width = layer.width, ratio = layer.ratio)
+        } else result.add(layer)
+    }
+    return result
 }
 
 /** Frame aperture measured on the Vol. 01 alpha mask. Both objects remain editable. */
@@ -120,7 +158,7 @@ internal data class CoverDesign(
                 j.optInt("color", clothColor),
                 j.optString("border", "Classic"),
                 j.optInt("ribbon", 0),
-                layers,
+                layers.restoreCoverGroups(),
                 j.optDouble("proportion", 1.58).toFloat().coerceIn(.65f, 1.9f),
                 j.optDouble("thickness", .04).toFloat().coerceIn(.015f, .09f),
             )

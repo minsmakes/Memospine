@@ -198,7 +198,12 @@ internal fun BookStudio(
     val future = remember { mutableStateListOf<StudioState>() }
     // Long-lived gesture callbacks must edit the current layer list, including artwork
     // added after the pointer handler was installed.
-    val design by remember { derivedStateOf { CoverDesign.read(if (reversed) back else front, reversed) } }
+    val design by remember { derivedStateOf {
+        val exterior = CoverDesign.read(front)
+        if (reversed) CoverDesign.read(back, true).copy(material = exterior.material, color = exterior.color) else exterior
+    } }
+    val catalog = LocalArtwork.current
+    val frameAssets = remember(catalog) { catalog.filter { it.category == "frames" && it.opening.size == 8 }.associateBy { it.id } }
     val obj = design.layers.find { it.id == selected }
     fun snapshot() = StudioState(title, front, back)
     fun apply(state: StudioState) {
@@ -220,18 +225,26 @@ internal fun BookStudio(
     }
     fun update(next: CoverDesign) {
         record()
-        if (reversed) back = next.encode() else front = next.encode()
+        val bindingChanged = next.material != design.material || next.color != design.color
+        if (reversed) {
+            if (bindingChanged) front = CoverDesign.read(front).copy(material = next.material, color = next.color).encode()
+            back = next.encode()
+        } else {
+            if (bindingChanged) back = CoverDesign.read(back, true).copy(material = next.material, color = next.color).encode()
+            front = next.encode()
+        }
     }
     fun edit(layer: CoverLayer) {
         update(design.copy(layers = design.layers.map { if (it.id == layer.id) layer else it }))
     }
     fun add(layer: CoverLayer) {
-        if (design.layers.size >= 200) {
+        val layers = design.layers.placeOnCover(layer, selected, frameAssets)
+        if (layers.size > 200) {
             error = layerLimit
             return
         }
-        update(design.copy(layers = design.layers.placeArtwork(layer,selected)))
-        selected = layer.id
+        update(design.copy(layers = layers))
+        if (layers.any { it.id == layer.id }) selected = layer.id
     }
     fun leave() {
         if (title != identity.title || front != identity.front || back != identity.back)
