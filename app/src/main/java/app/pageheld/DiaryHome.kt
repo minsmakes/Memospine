@@ -9,6 +9,7 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -345,7 +346,8 @@ private fun monthTitle(pages: List<Page>, key: String) =
 
 @Composable
 internal fun NavigationHeader(section: String, select: (String) -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxWidth().height(if(LocalTabletLibrary.current) 44.dp else 57.dp).background(notebookBackground)) {
+    val tablet = LocalTabletLibrary.current
+    BoxWithConstraints(Modifier.fillMaxWidth().height(if(tablet) 40.dp else 57.dp).background(if (tablet) navPaper else notebookBackground)) {
         val compact = maxWidth < 610.dp
         Row(
             Modifier.align(Alignment.CenterStart).padding(start = if (compact) 8.dp else 22.dp),
@@ -357,29 +359,32 @@ internal fun NavigationHeader(section: String, select: (String) -> Unit) {
         }
         Row(
             Modifier.align(Alignment.Center),
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 1.dp else if (tablet) 6.dp else 16.dp),
         ) {
             tabs.forEach { (name, icon) ->
                 val active = name == section || section == "Library" && name == "Diaries"
                 Row(
-                    Modifier.height(42.dp)
+                    Modifier.height(if (tablet) 40.dp else 42.dp)
+                        .then(if (tablet) Modifier.widthIn(min = if (compact) 66.dp else 82.dp) else Modifier)
                         .clip(CircleShape)
-                        .clickable { select(name) }
-                        .padding(vertical = 4.dp)
-                        .then(if(LocalTabletLibrary.current) Modifier.border(.6.dp,edge,CircleShape) else Modifier)
+                        .selectable(selected = active, role = Role.Tab) { select(name) }
+                        .padding(vertical = if (tablet) 6.dp else 4.dp)
+                        .then(if(tablet) Modifier.border(.6.dp, if (active) navOlive else navRule, CircleShape) else Modifier)
                         .background(
-                            if (active && name == "Today") pale
+                            if (tablet) { if (active) navOlive else navChip }
+                            else if (active && name == "Today") pale
                             else if (active) sage else Color.Transparent,
                             CircleShape,
                         )
                         .padding(horizontal = if (compact) 8.dp else 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
                 ) {
-                    Glyph(icon, tint = if (active && name != "Today") ivory else ink, size = 15)
+                    if (!tablet) Glyph(icon, tint = if (active && name != "Today") ivory else ink, size = 15)
                     Text(
                         if (LocalTabletLibrary.current) when(name) { "Diaries" -> wording("Library","서재"); "Today" -> wording("Today","오늘"); else -> wording("Moments","순간들") } else name,
-                        Modifier.padding(start = 4.dp),
-                        color = if (active && name != "Today") ivory else ink,
+                        Modifier.padding(start = if (tablet) 0.dp else 4.dp),
+                        color = if (active && (tablet || name != "Today")) ivory else ink,
                         fontSize = uiSp(if (compact) 14 else 18),
                     )
                 }
@@ -395,7 +400,7 @@ internal fun NavigationHeader(section: String, select: (String) -> Unit) {
         ) {
             Action("user-round", "Profile") { select("Profile") }
         }
-        HorizontalDivider(Modifier.align(Alignment.BottomCenter), color = edge)
+        HorizontalDivider(Modifier.align(Alignment.BottomCenter), thickness = .6.dp, color = if (tablet) navRule else edge)
     }
 }
 

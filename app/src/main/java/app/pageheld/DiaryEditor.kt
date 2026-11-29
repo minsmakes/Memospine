@@ -488,7 +488,7 @@ internal fun DiaryEditor(
         )
     }
     val header: @Composable () -> Unit = {
-        BoxWithConstraints(Modifier.fillMaxWidth().height(48.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().height(if (tablet) 43.dp else 48.dp)) {
             val compact = maxWidth < 590.dp
             val statusColor = if (session.status == "Save failed") MaterialTheme.colorScheme.error else sage
             Box(Modifier.align(Alignment.CenterStart)) {
@@ -532,12 +532,14 @@ internal fun DiaryEditor(
     val tools: @Composable () -> Unit = {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val toolWidth = if(tablet) 41.dp else ((maxWidth - 26.dp) / 10).coerceIn(48.dp, 160.dp)
+            val barShape = if (tablet) CircleShape else round
             Row(
                 Modifier.fillMaxWidth()
                     .padding(horizontal = 9.dp, vertical = 3.dp)
-                    .clip(round)
-                    .border(1.dp, edge, round)
-                    .background(notebookBackground)
+                    .then(if (tablet) Modifier.shadow(2.dp, barShape) else Modifier)
+                    .clip(barShape)
+                    .border(if (tablet) .6.dp else 1.dp, if (tablet) navRule else edge, barShape)
+                    .background(if (tablet) navChip else notebookBackground)
                     .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 4.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -548,9 +550,9 @@ internal fun DiaryEditor(
                         val active = art.mode == name || panel == name
                         Column(
                             Modifier.width(width)
-                                .height(if(tablet) 40.dp else 46.dp)
-                                .clip(round)
-                                .background(if (active) pale else Color.Transparent)
+                                .height(if(tablet) 34.dp else 46.dp)
+                                .clip(barShape)
+                                .background(if (active && tablet) navOlive.copy(alpha = .27f) else if (active) pale else Color.Transparent)
                                 .clickable(
                                     enabled =
                                         !session.locked &&
@@ -854,7 +856,7 @@ internal fun DiaryEditor(
             }
         }
     }
-    Column(Modifier.fillMaxSize().background(notebookBackground)) {
+    Column(Modifier.fillMaxSize().background(if (tablet) navPaper else notebookBackground)) {
         if(tablet) NavigationHeader("Library") { tab -> leave { model.clear(); navigate(tab) } }
         EditorControls(header, tools)
         WritingSpread(

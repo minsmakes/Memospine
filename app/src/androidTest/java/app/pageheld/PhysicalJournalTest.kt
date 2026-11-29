@@ -3,7 +3,9 @@ package app.pageheld
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.room.Room
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -57,7 +59,7 @@ class PhysicalJournalTest {
         assumeTrue(BuildConfig.FLAVOR == "tablet" && context.resources.configuration.screenWidthDp >= 600)
         val db = Room.inMemoryDatabaseBuilder(context, NotebookDb::class.java).build()
         val notebook = Notebook(context, db)
-        val identity = LibraryBook(title = "Field notes")
+        val identity = LibraryBook(title = "Field notes", front = CoverDesign(color = coverColors[6]).encode())
         val entry = Page(bookId = identity.id, body = "Daisies beside the garden path.")
         try {
             runBlocking {
@@ -69,7 +71,9 @@ class PhysicalJournalTest {
                     activity.setContent {
                         CompositionLocalProvider(LocalTabletLibrary provides true, LocalBook provides identity) {
                             PageheldTheme(notebook, emptyMap()) {
-                                DiaryEditor(entry, notebook, emptyList(), emptyList(), emptyMap(), true, "", {}) {}
+                                Box(Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
+                                    DiaryEditor(entry, notebook, emptyList(), emptyList(), emptyMap(), true, "", {}) {}
+                                }
                             }
                         }
                     }
@@ -102,6 +106,25 @@ class PhysicalJournalTest {
                     ParcelFileDescriptor.AutoCloseInputStream(result).use { it.readBytes() }
                 }
                 runner.uiAutomation.waitForIdle(200, 3000)
+                val deadline = SystemClock.elapsedRealtime() + 6000
+                var widthFraction: Float
+                do {
+                    val screen = runner.uiAutomation.takeScreenshot()
+                    val mid = screen.height / 2
+                    val board = (0 until screen.width).filter { x ->
+                        val c = screen.getPixel(x, mid)
+                        android.graphics.Color.blue(c) - android.graphics.Color.red(c) > 22
+                    }
+                    widthFraction = if (board.isEmpty()) 0f else (board.last() - board.first()).toFloat() / screen.width
+                    if (widthFraction > .4f && InstrumentationRegistry.getArguments().getString("captureJournal") == "true") {
+                        java.io.File(context.cacheDir, "writing-spread.png").outputStream().use {
+                            screen.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                        }
+                    }
+                    screen.recycle()
+                    if (widthFraction < .91f) SystemClock.sleep(80)
+                } while (widthFraction < .91f && SystemClock.elapsedRealtime() < deadline)
+                org.junit.Assert.assertTrue("Tablet binding spans only ${widthFraction * 100}% of the screen", widthFraction > .91f)
                 repeat(2) {
                     swipe(right, left)
                     awaitSheet(2)

@@ -66,15 +66,16 @@ internal fun WritingSpread(
         }
         val wide = maxWidth >= 580.dp
         val span = if (wide) 2 else 1
-        val visibleWidth = if(wide) OPEN_WIDTH else OPEN_WIDTH / 2f
-        val physicalHeight = minOf(maxHeight - 16.dp, (maxWidth - 16.dp) * CLOSED_HEIGHT / visibleWidth).coerceAtLeast(32.dp)
-        val physicalWidth = physicalHeight * visibleWidth / CLOSED_HEIGHT
-        val inset = ((maxWidth - physicalWidth) / 2).coerceAtLeast(0.dp)
+        // The writing spread fills the workspace independently of the closed shelf portrait.
+        // Its rendered boards, input surfaces and pagination share these same bounds.
+        val inset = if (wide) maxWidth * .027f else 4.dp
+        val verticalInset = 3.dp
+        val physicalHeight = (maxHeight - 2 * verticalInset).coerceAtLeast(1.dp)
+        val physicalWidth = maxWidth - 2 * inset
         val trim = physicalHeight * .022f
         val sideTrim = physicalWidth * (if(wide) .016f else .025f)
-        val verticalInset = ((maxHeight - physicalHeight) / 2).coerceAtLeast(0.dp)
-        val textTop = 20.dp
-        val textBottom = 36.dp
+        val textTop = 16.dp
+        val textBottom = 26.dp
         val margin =
             when (prefs["margin"]) {
                 "Narrow" -> 16.dp

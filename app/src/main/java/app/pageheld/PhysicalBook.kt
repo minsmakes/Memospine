@@ -20,6 +20,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlin.math.*
 import kotlinx.coroutines.*
@@ -114,14 +117,15 @@ internal fun PhysicalStill(
     }
     Box(modifier) {
         pixels?.let {
+            val image = remember(it, singlePage) {
+                val offset = if (singlePage) it.width / 2 else 0
+                BitmapPainter(it.asImageBitmap(), IntOffset(offset, 0), IntSize(it.width - offset, it.height))
+            }
             Image(
-                it.asImageBitmap(),
+                image,
                 null,
                 Modifier.fillMaxSize(),
-                contentScale = if (singlePage) ContentScale.Crop else ContentScale.Fit,
-                alignment =
-                    if (singlePage) androidx.compose.ui.Alignment.CenterEnd
-                    else androidx.compose.ui.Alignment.Center,
+                contentScale = if (open) ContentScale.FillBounds else ContentScale.Fit,
             )
         }
         if (failed) Text(wording("Book preview unavailable", "책 미리보기를 사용할 수 없어요"))

@@ -16,6 +16,11 @@ import androidx.compose.ui.unit.*
 import kotlin.math.*
 
 val ink = Color(0xff343a31)
+// Warm paper and olive sampled from the supplied open-book header.
+internal val navPaper: Color @Composable get() = if (LocalNotebookPalette.current == NotebookPalette.Sage) Color(0xfff3ece6) else notebookBackground
+internal val navChip: Color @Composable get() = if (LocalNotebookPalette.current == NotebookPalette.Sage) Color(0xfff1e9de) else pale
+internal val navOlive: Color @Composable get() = if (LocalNotebookPalette.current == NotebookPalette.Sage) Color(0xff8d9677) else sage
+internal val navRule = Color(0xffdfd6c9)
 val muted = Color(0xff63695e)
 internal enum class NotebookPalette(
     val id: String,
