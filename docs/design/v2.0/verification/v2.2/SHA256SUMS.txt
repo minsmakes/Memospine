@@ -1,0 +1,2 @@
+7ad76f292daf41f5a84ebde07cf44848c18df3a039d387b9beb2661513c59a89  Memospine.apk
+cccbc0e658d7f27572a2305ddce8ba30e242953083615c7a86ba1e86bc11f960  Memospine-Tablet.apk

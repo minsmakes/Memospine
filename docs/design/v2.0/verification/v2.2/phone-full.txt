@@ -1,0 +1,19 @@
+app.pageheld.CoverCaptureTest:
+app.pageheld.CoverCaptureTest:
+app.pageheld.DiaryDocumentTest:.........
+app.pageheld.HardcoverNavigationTest:....
+app.pageheld.LibraryAppearanceTest:
+app.pageheld.LibraryAppearanceTest:
+app.pageheld.LibraryReviewFixture:
+app.pageheld.LibraryReviewFixture:
+app.pageheld.LibraryTest:.......
+app.pageheld.LocationPersistenceTest:..
+app.pageheld.NotebookExperienceTest:..
+app.pageheld.NotebookTest:.
+app.pageheld.PhysicalBookTest:.......
+app.pageheld.PhysicalJournalTest:
+app.pageheld.PhysicalJournalTest:
+app.pageheld.StudioJourneyTest:
+app.pageheld.StudioJourneyTest:
+Time: 80.416
+OK (43 tests)

@@ -314,6 +314,7 @@ out vec2 uv;
 out vec3 lightNormal;
 out vec3 restPosition;
 out vec3 restNormal;
+out float outerRim;
 vec3 rotateView(vec3 p) {
     float x = orbit.x*p.x+orbit.y*p.y;
     float y = -orbit.y*p.x+orbit.x*p.y;
@@ -325,6 +326,10 @@ void main() {
     vec3 p = (world*vec4(pos,1.)).xyz;
     restPosition = position;
     restNormal = normal;
+    // On both exported boards the outer rim ring is at |y| = 2.48 mm,
+    // the inner one at 0.52 mm. A full-weight triangle belongs to the
+    // outer sheet, including its rounded lip. Sidewalls join the two rings.
+    outerRim = step(.0015, abs(position.y));
     vec3 v = rotateView(p-vec3(centerX,.0125,0.));
     gl_Position = vec4(v.x*scale.x,v.z*scale.y,-v.y*3.,1.);
     lightNormal = rotateView(mat3(world)*n);
@@ -339,6 +344,7 @@ in vec2 uv;
 in vec3 lightNormal;
 in vec3 restPosition;
 in vec3 restNormal;
+in float outerRim;
 uniform int material;
 uniform int side;
 uniform vec3 finish;
@@ -358,12 +364,8 @@ void main() {
         base=vec3(.985,.954,.873)*fold;
         surfaceFinish=paperFinish;
     } else if(material==1 || material==0) {
-        // The shallow hinge groove belongs to the exterior face. Classify by the
-        // authored local normal so the mask follows that surface through animation.
-        // The rounded bevel, thickness and inner board keep the clean binding texture.
-        float facing = normalize(restNormal).y;
-        bool frontFace = side==1 && facing>=.98;
-        bool backFace = side==2 && facing<=-.98;
+        bool frontFace = side==1 && outerRim>=.99999;
+        bool backFace = side==2 && outerRim>=.99999;
         if(frontFace) base=texture(frontCover,uv).rgb;
         else if(backFace) base=texture(backCover,vec2(1.-uv.x,uv.y)).rgb;
         else {

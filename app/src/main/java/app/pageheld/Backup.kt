@@ -281,6 +281,7 @@ internal suspend fun restore(book: Notebook, uri: Uri, password: String) {
                                     "owner",
                                     "shelfPage",
                                     "activeBook",
+                                    "resumeEntry",
                                     "favoritePens",
                                     "fingerInk",
                                     "lastPen",

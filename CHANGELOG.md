@@ -1,5 +1,11 @@
 # Memospine changelog
 
+## 2.2 · build 21
+
+- Artwork follows the curved rim of both cover boards. Overhanging photos and frames clip at the physical edge, and the sidewalls keep the selected binding material.
+- Encrypted backup import also restores the legacy resume-entry preference.
+- The phone and tablet APKs use the same signing certificate as v2.1.
+
 ## 2.1 · build 20
 
 - Rotated photos and frames render across the shallow cover groove beside the spine on both faces. Artwork follows the book’s rounded cover boundaries and stays off the spine and paper.

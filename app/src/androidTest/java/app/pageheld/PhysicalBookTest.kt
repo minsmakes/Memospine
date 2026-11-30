@@ -12,6 +12,38 @@ class PhysicalBookTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
+    fun artworkReachesThePhysicalRimOnBothBoards() {
+        val ink = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.MAGENTA) }
+        val cloth = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.GREEN) }
+        val gpu = BookGpu(context)
+        try {
+            val width = 1024
+            val height = 1400
+            val scale = minOf(width / CLOSED_WIDTH, height / CLOSED_HEIGHT)
+            for (back in listOf(false, true)) {
+                val direction = if (back) -1 else 1
+                val skin = if (back) BookSkin(cloth, ink, cloth) else BookSkin(ink, cloth, cloth)
+                val image = gpu.snapshot(width, height, BookPose(yaw = if (back) 180f else 0f), skin)
+                fun marked(x: Float, z: Float): Boolean {
+                    val column = (width / 2 + direction * (.004f + x - .075775f) * scale).toInt()
+                    val row = (height / 2 + z * scale).toInt()
+                    val pixel = image.getPixel(column, row)
+                    return Color.red(pixel) > 100 && Color.blue(pixel) > Color.green(pixel) + 60
+                }
+                try {
+                    // 0.20 mm inside the physical cut, on the curved face at each edge.
+                    for ((x, z) in listOf(.0002f to 0f, .1518f to 0f, .076f to -.1048f, .076f to .1048f)) {
+                        assertTrue("Unprinted rim on back=$back at ($x, $z)", marked(x, z))
+                    }
+                    for ((x, z) in listOf(-.0003f to 0f, .076f to -.1053f, .076f to .1053f)) {
+                        assertFalse("Artwork outside board on back=$back at ($x, $z)", marked(x, z))
+                    }
+                } finally { image.recycle() }
+            }
+        } finally { gpu.close(); ink.recycle(); cloth.recycle() }
+    }
+
+    @Test
     fun rotatedPhotosRemainVisibleOnBothSidesOfTheHingeGroove() {
         val frame = readCatalog(context).single { it.id == "polaroid" }
         val folder = File(context.filesDir, "attachments").apply { mkdirs() }

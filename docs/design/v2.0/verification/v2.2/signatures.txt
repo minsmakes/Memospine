@@ -1,0 +1,4 @@
+Memospine.apk  app.pageheld  2.1 (20)  signer SHA-256 e8e19f1817016d8eb81247c36e1e6c6f3414ed907a45cdb3cb3271d0d69b0b33
+Memospine.apk  app.pageheld  2.2 (21)  signer SHA-256 e8e19f1817016d8eb81247c36e1e6c6f3414ed907a45cdb3cb3271d0d69b0b33
+Memospine-Tablet.apk  app.pageheld  2.1 (20)  signer SHA-256 e8e19f1817016d8eb81247c36e1e6c6f3414ed907a45cdb3cb3271d0d69b0b33
+Memospine-Tablet.apk  app.pageheld  2.2 (21)  signer SHA-256 e8e19f1817016d8eb81247c36e1e6c6f3414ed907a45cdb3cb3271d0d69b0b33

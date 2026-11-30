@@ -3,23 +3,23 @@
 <h1 align="center">Memospine.</h1>
 
 <p align="center">
-  <a href="https://github.com/minsmakes/Pageheld/releases/download/v2.1/Memospine.apk"><img src="docs/readme/download-android.svg" alt="Download phone edition"></a>
-  <a href="https://github.com/minsmakes/Pageheld/releases/download/v2.1/Memospine-Tablet.apk"><img src="docs/readme/download-tablet.svg" alt="Download tablet edition"></a>
+  <a href="https://github.com/minsmakes/Pageheld/releases/download/v2.2/Memospine.apk"><img src="docs/readme/download-android.svg" alt="Download phone edition"></a>
+  <a href="https://github.com/minsmakes/Pageheld/releases/download/v2.2/Memospine-Tablet.apk"><img src="docs/readme/download-tablet.svg" alt="Download tablet edition"></a>
 </p>
 
-<p align="center"><a href="https://github.com/minsmakes/Pageheld/releases/tag/v2.1"><strong>Memospine v2.1 release notes</strong></a></p>
+<p align="center"><a href="https://github.com/minsmakes/Pageheld/releases/tag/v2.2"><strong>Memospine v2.2 release notes</strong></a></p>
 
-<p align="center">Memospine 2.1 for phone and tablet · Android 9 or newer</p>
+<p align="center">Memospine 2.2 for phone and tablet · Android 9 or newer</p>
 
 Memospine (메모스파인) is a private Android library for personal journals &amp; memories. Write on ruled ivory paper, keep photos beside your words, and revisit pages by chapter or place. Your notebook stays on your device.
 
 ## Physical books
 
-Memospine uses the animated Blender book in the Android app. Library displays cached, portrait-oriented books in nine shelf slots. Drag an undecorated part of the cover in Studio to see the other side. Select a photo and add the Polaroid frame to attach it. Drag the photo or its taped border to move them together, then choose **Done** to save. The front, back, spine and board edges share your chosen cloth and color. Each face keeps its own artwork. The paper folds into the gutter as the book opens and closes. The chapter index uses that book’s cover material and color. The Library shares its paper color with the system status area and keeps the same backdrop while the book opens. The global tabs hide while you write and return when you leave the editor. [Model and rendering details](docs/design/v2.0/PHYSICAL_BOOK.md) · [Release checks and screenshots](docs/design/v2.0/PHYSICAL_BOOK_QA.md)
+Memospine uses the animated Blender book in the Android app. Library displays cached, portrait-oriented books in nine shelf slots. Drag an undecorated part of the cover in Studio to see the other side. Select a photo and add the Polaroid frame to attach it. Drag the photo or its taped border to move them together, then choose **Done** to save. The front, back, spine and board edges share your chosen cloth and color. Each face keeps its own artwork. Framed photos and border artwork can reach the rounded edge of either cover. Overhanging artwork clips at the cut edge. The paper folds into the gutter as the book opens and closes. The chapter index uses that book’s cover material and color. The Library shares its paper color with the system status area and keeps the same backdrop while the book opens. The global tabs hide while you write and return when you leave the editor. [Model and rendering details](docs/design/v2.0/PHYSICAL_BOOK.md) · [Release checks and screenshots](docs/design/v2.0/PHYSICAL_BOOK_QA.md)
 
-## Update to Memospine 2.1
+## Update to Memospine 2.2
 
-The signed phone and tablet installers are available on GitHub. If you already use Pageheld, export an encrypted backup from **Profile** before installing. Open `Memospine.apk` on your phone or `Memospine-Tablet.apk` on your tablet and choose **Update** over your current installation. The release uses the existing app identity and signing certificate. [Memospine v2.1 release](https://github.com/minsmakes/Pageheld/releases/tag/v2.1)
+The signed phone and tablet installers are available on GitHub. If you already use Pageheld, export an encrypted backup from **Profile** before installing. Open `Memospine.apk` on your phone or `Memospine-Tablet.apk` on your tablet and choose **Update** over your current installation. The release uses the existing app identity and signing certificate. [Memospine v2.2 release](https://github.com/minsmakes/Pageheld/releases/tag/v2.2)
 
 If Android reports a signature conflict, your installation uses a different signing key, such as the development key. Keep Pageheld installed while you export an encrypted backup outside the app and verify that you have the file and passphrase. To switch signing keys, you must then uninstall the old app, install the release and restore the backup from **Profile → Import**. Uninstalling erases the journal stored in the app.
 

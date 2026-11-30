@@ -1,5 +1,17 @@
 # Memospine release verification
 
+## Memospine v2.2 · build 21
+
+The v2.1 face mask used a smoothed normal threshold. That threshold switched to bare binding inside the rounded exterior lip of both boards. The v2.2 shader uses the GLB’s outer vertex ring to carry the cover texture to the sidewall seam. The source GLB and saved layer transforms are unchanged.
+
+On the Galaxy Tab S8 Ultra, the new pixel check failed on v2.1 and passed on v2.2. It samples 0.20 mm inside each of the four cut edges on both covers and checks that artwork stops outside the board. The Studio screenshots show a rotated, deliberately overhanging Polaroid with Classic, Simple and Botanical borders. [Six cover views](verification/v2.2/cover-styles.jpg) · [Library preview](verification/v2.2/library.jpg)
+
+Both variants passed release lint with 14 warnings and zero errors per edition. Both use application ID `app.pageheld`. Android SDK `apksigner` matched both certificates against the corresponding published v2.1 APK. [Certificates](verification/v2.2/signatures.txt) · [APK checksums](verification/v2.2/SHA256SUMS.txt)
+
+The phone and tablet release-variant instrumentation runners each reported OK across 43 cases, including assumption-skipped cases. Both ran on the physical Galaxy Tab. Several UI selectors require English labels, so the isolated runner apps used English. The installed production app was checked in Korean. The phone edition has no separate physical handset result. [Phone runner](verification/v2.2/phone-full.txt) · [Tablet runner](verification/v2.2/tablet-full.txt) · [Phone upgrade fixture](verification/v2.2/phone-upgrade.txt) · [Tablet upgrade fixture](verification/v2.2/tablet-upgrade.txt)
+
+The signed v2.1 tablet APK was installed on the Galaxy Tab, populated from an encrypted backup, and updated in place with the signed v2.2 tablet APK. Android retained the installation timestamp. The installed base APK matched the release file byte for byte by SHA-256. A fresh export after migration matched the original journal content, settings and attachment digests. Both covers were also opened in the installed production app. Published screenshots use synthetic data.
+
 ## Memospine v2.1 · build 20
 
 The v2.0 renderer sent any triangle outside the exact cover plane to the undecorated binding material. That rule hid art across the shallow exterior groove beside the spine. Both cover boards now use their authored local normals to select the decorated face. The mesh, UVs, animation, lighting and stored layer coordinates carry through. The rounded sidewalls, spine and paper keep their own surface treatment.
