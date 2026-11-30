@@ -12,6 +12,55 @@ class PhysicalBookTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
+    fun rotatedPhotosRemainVisibleOnBothSidesOfTheHingeGroove() {
+        val frame = readCatalog(context).single { it.id == "polaroid" }
+        val folder = File(context.filesDir, "attachments").apply { mkdirs() }
+        val file = File(folder, uid() + ".photo")
+        val source = Bitmap.createBitmap(140, 140, Bitmap.Config.ARGB_8888)
+        source.eraseColor(Color.MAGENTA)
+        val blank = CoverDesign(color = coverColors[1], border = "None")
+        val gpu = BookGpu(context)
+        val missing = mutableListOf<String>()
+        try {
+            file.outputStream().use { source.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            for (reversed in listOf(false, true)) for (framed in listOf(false, true)) {
+                val layer = CoverLayer(
+                    kind = "photo", asset = file.name, x = if (reversed) .89f else .11f, y = .72f,
+                    width = .42f, angle = -46f, ratio = if (framed) frame.ratio else 1f,
+                    frame = if (framed) frame.id else "", crop = framed,
+                )
+                val marked = CoverDesign.read(blank.copy(layers = listOf(layer)).encode(), reversed)
+                for (resolution in listOf(240, 640)) {
+                    val skin = CoverTexture.skin(context,
+                        CoverTexture.Key("", if (reversed) blank else marked, resolution),
+                        CoverTexture.Key("", if (reversed) marked else blank, resolution))
+                    val height = resolution * 3 / 2
+                    val yaw = if (reversed) 180f else 0f
+                    val render = gpu.snapshot(resolution, height, BookPose(yaw = yaw), skin)
+                    val scale = minOf(resolution / CLOSED_WIDTH, height / CLOSED_HEIGHT)
+                    val row = (height / 2f + (.72f - .5f) * CLOSED_HEIGHT * scale).roundToInt()
+                    try {
+                        for (u in listOf(.025f, .045f, .064f, .11f)) {
+                            val x = ((.004f + .152f * u - .075775f) * scale)
+                            val col = (resolution / 2f + if (reversed) -x else x).roundToInt()
+                            val c = render.getPixel(col, row)
+                            if (Color.red(c) < 150 || Color.blue(c) < 150 || Color.green(c) > 80)
+                                missing.add("back=$reversed frame=$framed width=$resolution u=$u")
+                        }
+                        if (framed && resolution == 640 &&
+                            InstrumentationRegistry.getArguments().getString("captureCoverEdge") == "true") {
+                            File(context.cacheDir, "cover-edge-$reversed.png").outputStream().use {
+                                render.compress(Bitmap.CompressFormat.PNG, 100, it)
+                            }
+                        }
+                    } finally { render.recycle() }
+                }
+            }
+        } finally { gpu.close(); source.recycle(); file.delete() }
+        assertTrue("Photo clipped within the cover: $missing", missing.isEmpty())
+    }
+
+    @Test
     fun openAndClosingPaperMeetAcrossTheGutter() {
         val skin = CoverTexture.skin(context,
             CoverTexture.Key("", CoverDesign(color = Color.BLUE, border = "None"), 160),

@@ -1,5 +1,10 @@
 # Memospine changelog
 
+## 2.1 · build 20
+
+- Rotated photos and frames render across the shallow cover groove beside the spine on both faces. Artwork follows the book’s rounded cover boundaries and stays off the spine and paper.
+- The phone and tablet installers retain the v2.0 signing identity and application ID.
+
 ## 2.0 · build 19 · tablet release
 
 - The ivory pages now meet in a shaded paper fold while the book opens and closes. The exterior spine keeps the selected cover material.

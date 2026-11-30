@@ -1,0 +1,35 @@
+app.pageheld.PhysicalBookTest:
+
+Error in rotatedPhotosRemainVisibleOnBothSidesOfTheHingeGroove(app.pageheld.PhysicalBookTest):
+
+java.lang.AssertionError: Photo clipped within the cover: [back=false frame=false width=240 u=0.025, back=false frame=false width=240 u=0.045, back=false frame=false width=640 u=0.025, back=false frame=false width=640 u=0.045, back=false frame=true width=240 u=0.025, back=false frame=true width=240 u=0.045, back=false frame=true width=640 u=0.025, back=false frame=true width=640 u=0.045, back=true frame=false width=240 u=0.025, back=true frame=false width=240 u=0.045, back=true frame=false width=240 u=0.064, back=true frame=false width=640 u=0.025, back=true frame=false width=640 u=0.045, back=true frame=false width=640 u=0.064, back=true frame=true width=240 u=0.025, back=true frame=true width=240 u=0.045, back=true frame=true width=240 u=0.064, back=true frame=true width=640 u=0.025, back=true frame=true width=640 u=0.045, back=true frame=true width=640 u=0.064]
+
+	at org.junit.Assert.fail(Assert.java:89)
+
+	at org.junit.Assert.assertTrue(Assert.java:42)
+
+	at app.pageheld.PhysicalBookTest.rotatedPhotosRemainVisibleOnBothSidesOfTheHingeGroove(PhysicalBookTest.kt:60)
+
+
+
+
+
+Time: 0.673
+
+There was 1 failure:
+
+1) rotatedPhotosRemainVisibleOnBothSidesOfTheHingeGroove(app.pageheld.PhysicalBookTest)
+
+java.lang.AssertionError: Photo clipped within the cover: [back=false frame=false width=240 u=0.025, back=false frame=false width=240 u=0.045, back=false frame=false width=640 u=0.025, back=false frame=false width=640 u=0.045, back=false frame=true width=240 u=0.025, back=false frame=true width=240 u=0.045, back=false frame=true width=640 u=0.025, back=false frame=true width=640 u=0.045, back=true frame=false width=240 u=0.025, back=true frame=false width=240 u=0.045, back=true frame=false width=240 u=0.064, back=true frame=false width=640 u=0.025, back=true frame=false width=640 u=0.045, back=true frame=false width=640 u=0.064, back=true frame=true width=240 u=0.025, back=true frame=true width=240 u=0.045, back=true frame=true width=240 u=0.064, back=true frame=true width=640 u=0.025, back=true frame=true width=640 u=0.045, back=true frame=true width=640 u=0.064]
+
+	at org.junit.Assert.fail(Assert.java:89)
+
+	at org.junit.Assert.assertTrue(Assert.java:42)
+
+	at app.pageheld.PhysicalBookTest.rotatedPhotosRemainVisibleOnBothSidesOfTheHingeGroove(PhysicalBookTest.kt:60)
+
+
+
+FAILURES!!!
+
+Tests run: 1,  Failures: 1

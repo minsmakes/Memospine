@@ -1,0 +1,1 @@
+Tablet release variant QA on the Galaxy Tab S8 Ultra. Installed isolated app v2.0 (19), then in-place updated to v2.1 (20) and restarted. Original install timestamp, both saved books and the front/back designs, original photo bytes and saved journal entry matched. The seeded DataStore setting remained present.

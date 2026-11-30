@@ -1,4 +1,16 @@
-# Memospine 2.0 release verification
+# Memospine release verification
+
+## Memospine v2.1 · build 20
+
+The v2.0 renderer sent any triangle outside the exact cover plane to the undecorated binding material. That rule hid art across the shallow exterior groove beside the spine. Both cover boards now use their authored local normals to select the decorated face. The mesh, UVs, animation, lighting and stored layer coordinates carry through. The rounded sidewalls, spine and paper keep their own surface treatment.
+
+On the Galaxy Tab S8 Ultra, the regression reproduced the clipping on v2.0 on both covers with a rotated photo, with and without the Polaroid frame. The same points passed on v2.1 at both texture resolutions. The six GPU and model checks also passed, including the existing spine and paper isolation and opening-fold checks.
+
+Both edition runners reported 42 cases, including cases skipped by assumption. Both ran on the Galaxy Tab using an isolated package. Upgrading that package from the v2.0 release source to v2.1 and restarting preserved both books, their cover designs, original photo bytes, a saved journal entry and a DataStore setting. The phone edition was tested on the tablet. [Tablet runner](verification/v2.1/tablet-full.txt) · [Phone runner](verification/v2.1/phone-full.txt) · [Tablet upgrade](verification/v2.1/tablet-upgrade.txt) · [Phone upgrade](verification/v2.1/phone-upgrade.txt)
+
+A synthetic magenta photograph makes the clipping boundary visible in the hardware readbacks. The Book Studio and Library screenshots show the saved framed photo after the test upgrade. [Before and after](verification/v2.1/cover-edge-comparison.jpg) · [Front](verification/v2.1/studio-front.jpg) · [Back](verification/v2.1/studio-back.jpg) · [Library](verification/v2.1/library.jpg)
+
+Both production APKs retain application ID `app.pageheld` and the corresponding v2.0 release signer. Release lint reported zero errors and 14 warnings per edition. An in-place install of the production APK over a development-signed v2.0 installation returned `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. The original installation remained accessible. [Release certificates](verification/v2.1/signatures.txt) · [APK checksums](verification/v2.1/SHA256SUMS.txt)
 
 ## Official tablet release · build 19
 

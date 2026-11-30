@@ -38,8 +38,6 @@ internal class BookGpu(context: Context) {
     private val uniforms = mutableMapOf<String, Int>()
     private val tex = IntArray(3)
     private val last = arrayOfNulls<Bitmap>(3)
-    private data class BoardElements(val buffer: Int, val faceCount: Int)
-    private val boards = mutableMapOf<Int, BoardElements>()
     private val translations = model.nodes.map { it.translation.copyOf() }
     private val rotations = model.nodes.map { floatArrayOf(0f, 0f, 0f, 1f) }
     private val weights =
@@ -149,7 +147,7 @@ internal class BookGpu(context: Context) {
         glFinish()
         glBindBuffer(GL_ARRAY_BUFFER, 0)
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0)
-        val ids = (buffers.values + boards.values.map { it.buffer }).toIntArray()
+        val ids = buffers.values.toIntArray()
         glDeleteBuffers(ids.size, ids, 0)
         glDeleteTextures(tex.size, tex, 0)
         glUseProgram(0)
@@ -289,47 +287,10 @@ internal class BookGpu(context: Context) {
             val mat = model.materials[if (p.material == 0) 1 else p.material]
             glUniform3f(uniform("finish"), mat.roughness, mat.sheen, mat.specular)
             glUniform1i(uniform("side"), side)
-            if (side == 0) {
-                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpuBuffer(p.index, GL_ELEMENT_ARRAY_BUFFER))
-                glDrawElements(GL_TRIANGLES, p.count, p.indexType, 0)
-            } else {
-                val board = boards.getOrPut(p.pos) { partitionBoard(p, side) }
-                glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, board.buffer)
-                glDrawElements(GL_TRIANGLES, board.faceCount, GL_UNSIGNED_INT, 0)
-                glUniform1i(uniform("side"), 0)
-                glDrawElements(GL_TRIANGLES, p.count - board.faceCount, GL_UNSIGNED_INT, board.faceCount * 4)
-            }
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gpuBuffer(p.index, GL_ELEMENT_ARRAY_BUFFER))
+            glDrawElements(GL_TRIANGLES, p.count, p.indexType, 0)
         }
         for (child in node.children) drawNode(child, world[i])
-    }
-
-    // The exported board uses one primitive for its face, curved bevel and thickness.
-    // Keep the original triangles and winding. Only triangles on the outer plane receive art.
-    private fun partitionBoard(p: BookModel.Primitive, side: Int): BoardElements {
-        val positions = model.accessor(p.pos).asFloatBuffer()
-        val indices = model.accessor(p.index)
-        fun index(i: Int) = if (p.indexType == GL_UNSIGNED_SHORT) indices.getShort(i * 2).toInt() and 65535 else indices.getInt(i * 4)
-        val output = ByteBuffer.allocateDirect(p.count * 4).order(ByteOrder.nativeOrder()).asIntBuffer()
-        var face = 0
-        var shell = p.count
-        val plane = if (side == 1) .003f else -.003f
-        fun onFace(v: Int) = abs(positions[v * 3 + 1] - plane) < .00000005f
-        for (i in 0 until p.count step 3) {
-            val a = index(i)
-            val b = index(i + 1)
-            val c = index(i + 2)
-            val start = if (onFace(a) && onFace(b) && onFace(c)) face.also { face += 3 }
-                else { shell -= 3; shell }
-            output.put(start, a)
-            output.put(start + 1, b)
-            output.put(start + 2, c)
-        }
-        check(face == shell && face in 1 until p.count)
-        val id = IntArray(1)
-        glGenBuffers(1, id, 0)
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, id[0])
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, p.count * 4, output, GL_STATIC_DRAW)
-        return BoardElements(id[0], face)
     }
 }
 
@@ -397,8 +358,14 @@ void main() {
         base=vec3(.985,.954,.873)*fold;
         surfaceFinish=paperFinish;
     } else if(material==1 || material==0) {
-        if(side==1) base=texture(frontCover,uv).rgb;
-        else if(side==2) base=texture(backCover,vec2(1.-uv.x,uv.y)).rgb;
+        // The shallow hinge groove belongs to the exterior face. Classify by the
+        // authored local normal so the mask follows that surface through animation.
+        // The rounded bevel, thickness and inner board keep the clean binding texture.
+        float facing = normalize(restNormal).y;
+        bool frontFace = side==1 && facing>=.98;
+        bool backFace = side==2 && facing<=-.98;
+        if(frontFace) base=texture(frontCover,uv).rgb;
+        else if(backFace) base=texture(backCover,vec2(1.-uv.x,uv.y)).rgb;
         else {
             vec3 w=pow(abs(restNormal),vec3(4.));
             w/=max(dot(w,vec3(1.)),.00001);
