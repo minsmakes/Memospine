@@ -1,5 +1,10 @@
 # Memospine changelog
 
+## 2.0 · build 19 · tablet release
+
+- The ivory pages now meet in a shaded paper fold while the book opens and closes. The exterior spine keeps the selected cover material.
+- The tablet APK retains the Pageheld 1.9.2 signing identity. Hardware verification, upgrade coverage and known limitations are in the [release notes](docs/design/v2.0/RELEASE_NOTES.md).
+
 ## 2.0 · build 18 · release candidate
 
 - A framed cover photo, its taped border and its shadow share one layer. Move, resize, rotate, reorder or undo them together. The original photo stays in the library backup.

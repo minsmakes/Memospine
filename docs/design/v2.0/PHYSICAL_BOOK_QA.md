@@ -1,4 +1,18 @@
-# Memospine 2.0 candidate verification
+# Memospine 2.0 release verification
+
+## Official tablet release · build 19
+
+The owner’s recording showed a vertical band of cover color separating the pages late in opening and early in closing. The supplied GLB contains a flexible, double-sided binding surface along that fold. Its inward side was sampling the exterior cloth. The renderer now shades that side within the page height with the same ivory base, roughness, sheen and specular properties as the paper, with a narrow crease following the binding UV. Its reverse and exposed ends retain the exterior material. This uses the original animated vertices, camera and light.
+
+On the connected Galaxy Tab S8 Ultra, a blue test cover made exposed binding easy to detect. The regression sampled across the inner margin at three page heights and seven positions along the forward and reverse path. Build 18 reproduced the colored band at all seven positions. Build 19 passed. The model renders below use the same book, camera and Android GPU. [Before and after](verification/paper-fold/gutter-comparison.jpg) · [Build 18 reproduction](verification/paper-fold/before-tests.txt) · [Build 19 regression](verification/paper-fold/after-tests.txt)
+
+The tablet instrumentation runner reported 41 cases in 122.8 seconds, including two opt-in cases skipped by assumption. A separate recording of the Library opening and closing the blue test book shows the fold on both paths in the running application. [Tablet screenshots from the recording](verification/paper-fold/tablet-opening-closing.jpg) · [Tablet suite](verification/paper-fold/tablet-tests.txt)
+
+The phone edition ran on the same physical tablet and its runner reported 41 cases, including opt-in and tablet-only skips. [Phone edition results](verification/paper-fold/phone-tests-on-tablet.txt)
+
+Both release builds and lint tasks succeeded. Each release lint report recorded zero errors and 14 warnings. Android SDK `apksigner verify --print-certs` matched each build 19 release APK to its distributed v1.9.2 counterpart. Both editions use application ID `app.pageheld`, version 2.0, code 19. The local signed builds are `app/build/outputs/apk/release/v2.0-official/Memospine-Tablet.apk` and `app/build/outputs/apk/release/v2.0-official/Memospine.apk`. The public tablet release includes its APK and SHA-256 checksum. [Both APK checksums](verification/paper-fold/SHA256SUMS.txt) · [Signing certificates](verification/paper-fold/signatures.txt)
+
+The release owner approved official publication with the known limitations listed in the [release notes](RELEASE_NOTES.md). The connected tablet received the development-signed build in place. Verification of a direct distributed 1.9.2-to-build-19 tablet upgrade, hands-on S Pen pressure and palm rejection, and sustained 60 FPS remains outstanding. The introductory animation shows blank paper until the interactive journal takes over.
 
 ## Build 18 framed photos and cover materials
 

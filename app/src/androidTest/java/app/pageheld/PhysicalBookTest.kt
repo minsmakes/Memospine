@@ -12,6 +12,42 @@ class PhysicalBookTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
+    fun openAndClosingPaperMeetAcrossTheGutter() {
+        val skin = CoverTexture.skin(context,
+            CoverTexture.Key("", CoverDesign(color = Color.BLUE, border = "None"), 160),
+            CoverTexture.Key("", CoverDesign(border = "None"), 160))
+        val gpu = BookGpu(context)
+        val width = 630
+        val height = 420
+        val phases = listOf(.64f, .74f, .87f, 1f, .87f, .74f, .64f)
+        val violations = mutableListOf<String>()
+        try {
+            for ((i, phase) in phases.withIndex()) {
+                val image = gpu.snapshot(width, height, BookPose(open = phase), skin)
+                val scale = minOf(width / (CLOSED_WIDTH + phase * (OPEN_WIDTH - CLOSED_WIDTH)), height / CLOSED_HEIGHT)
+                // The fixed right text block begins at model x=.006; walk inwards across the fold.
+                val right = width / 2f + (.006f - .075775f * (1 - phase)) * scale
+                for (y in listOf(height / 6, height / 2, height * 5 / 6)) {
+                    for (x in (right - scale * .012f).roundToInt()..right.roundToInt()) {
+                        val c = image.getPixel(x, y)
+                        if (Color.alpha(c) != 255 || Color.blue(c) > Color.red(c) + 25) {
+                            violations.add("phase=$phase x=$x y=$y")
+                            break
+                        }
+                    }
+                }
+                if (InstrumentationRegistry.getArguments().getString("captureGutter") == "true") {
+                    File(context.cacheDir, "gutter-$i.png").outputStream().use {
+                        image.compress(Bitmap.CompressFormat.PNG, 100, it)
+                    }
+                }
+                image.recycle()
+            }
+        } finally { gpu.close() }
+        assertTrue("Exposed binding or background inside the spread: $violations", violations.isEmpty())
+    }
+
+    @Test
     fun framedPhotoKeepsItsApertureAndTransformAfterReload() {
         val frame = readCatalog(context).single { it.id == "polaroid" }
         val frames = mapOf(frame.id to frame)

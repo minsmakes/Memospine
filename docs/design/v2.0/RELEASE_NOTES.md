@@ -1,16 +1,16 @@
 # Memospine. 2.0
 
-Draft for Min's Makes. Publication is pending release acceptance.
+Min’s Makes · Official tablet release · 30 November 2026
 
-The GitHub draft is for **Memospine 2.0 for tablets**. Its assets are `Memospine-Tablet.apk` and its SHA-256 checksum. The official `v2.0` tag is reserved for release acceptance.
+Download `Memospine-Tablet.apk` and its SHA-256 checksum from the [v2.0 release](https://github.com/minsmakes/Pageheld/releases/tag/v2.0). This is version 2.0, build 19, signed with the Pageheld 1.9.2 release certificate.
 
 Pageheld is becoming Memospine. Your existing notebook, pages, drafts, photographs, locations and chapters move into one book during the update. Your entries keep their original titles.
 
-## Physical book update · build 18
+## Physical book update · build 19
 
 Your journals now have a rounded cloth-covered board, a bound spine and individually layered page edges from the Memospine Blender model. A saved cover appears on the shelf in portrait proportions. Drag across empty cover space to inspect the other side in Studio. The five cover choices are linen, leather, cotton, paper and gingham fabric.
 
-The cover opens along the model’s hinge, and the tablet Journal follows its bent sheet during page turns. The chapter index carries through the cover’s color and material. In Studio, stickers, photos and frames follow your finger while you move them. The open Journal stretches nearly edge to edge. The Library keeps its paper backdrop as the book opens and closes. The Android clock and battery area shares the header color. Writing tools remain above the page, and the Today, Library, Moments and Profile controls return when you leave the editor. Photos and handwriting remain editable. The phone keeps its Today screen, single notebook and single-page writing layout. The tablet installer uses version 2.0 with version code 18. [Candidate verification](PHYSICAL_BOOK_QA.md)
+The ivory pages meet in a softly shaded gutter as the cover opens and closes, and the tablet Journal follows its bent sheet during page turns. The chapter index carries through the cover’s color and material. In Studio, stickers, photos and frames follow your finger while you move them. The open Journal stretches nearly edge to edge. The Library keeps its paper backdrop as the book opens and closes. The Android clock and battery area shares the header color. Writing tools remain above the page, and the Today, Library, Moments and Profile controls return when you leave the editor. Photos and handwriting remain editable. The phone keeps its Today screen, single notebook and single-page writing layout. The tablet installer uses version 2.0 with version code 19. [Release verification](PHYSICAL_BOOK_QA.md)
 
 ## Tablet edition
 
@@ -29,6 +29,12 @@ The phone edition opens Today and uses the original notebook navigation. It read
 For a production update, download the appropriate APK from the official Min's Makes release and choose **Update**. Keep your existing installation. Android requires the original signing identity. Both editions share the same application ID and replace each other when installed on one device.
 
 Before updating, use the Profile screen to export your encrypted notebook and store the file and passphrase separately. After installation, check your familiar chapters, pages and photographs. Use Profile → Import to merge an encrypted backup. Existing entry IDs are kept. New entries retain their book ownership. The full-library format is intended for Memospine 2.0. Keep a separate Pageheld backup if you still need to read it with an older version. The existing 256 MiB uncompressed archive limit applies.
+
+## Known limitations
+
+- During the introductory opening animation, saved journal content appears when the interactive journal takes over. The opening sequence shows blank paper.
+- Physical S Pen pressure and palm rejection still need a hands-on pass. The available frame-timing sample exceeded the 16.7 ms budget for sustained 60 FPS.
+- Both release APK certificates match their distributed 1.9.2 counterparts. The current tablet has a development-signed installation, so the direct upgrade from the distributed 1.9.2 tablet APK to this exact signed build remains unverified. The database migration and in-place development update were tested. The phone edition ran on the Galaxy Tab; a physical phone was not tested for this release.
 
 ## Credits
 

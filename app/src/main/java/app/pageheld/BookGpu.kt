@@ -106,6 +106,8 @@ internal class BookGpu(context: Context) {
         glGetProgramiv(program, GL_LINK_STATUS, status, 0)
         check(status[0] == GL_TRUE) { glGetProgramInfoLog(program) }
         glUseProgram(program)
+        val paper = model.materials[2]
+        glUniform3f(uniform("paperFinish"), paper.roughness, paper.sheen, paper.specular)
         glEnable(GL_DEPTH_TEST)
         glGenTextures(tex.size, tex, 0)
     }
@@ -379,6 +381,7 @@ in vec3 restNormal;
 uniform int material;
 uniform int side;
 uniform vec3 finish;
+uniform vec3 paperFinish;
 uniform sampler2D frontCover;
 uniform sampler2D backCover;
 uniform sampler2D binding;
@@ -386,7 +389,14 @@ out vec4 pixel;
 void main() {
     vec3 n = normalize(lightNormal);
     vec3 base = vec3(.75,.71,.58);
-    if(material==1 || material==0) {
+    vec3 surfaceFinish = finish;
+    // Binding is the exported double-sided flexible hinge. Its inward normal faces the
+    // reader as the leaves open. The exposed outer spine and head/tail keep their cloth.
+    if(material==0 && n.y>0. && abs(restPosition.z)<.10165) {
+        float fold = 1. - .085 * exp(-28. * abs(uv.x - .5));
+        base=vec3(.985,.954,.873)*fold;
+        surfaceFinish=paperFinish;
+    } else if(material==1 || material==0) {
         if(side==1) base=texture(frontCover,uv).rgb;
         else if(side==2) base=texture(backCover,vec2(1.-uv.x,uv.y)).rgb;
         else {
@@ -401,8 +411,8 @@ void main() {
     else if(material==3) base=vec3(.85,.80,.69);
     vec3 l=normalize(vec3(-.42,.86,-.32));
     float diffuse=.74+.27*max(dot(n,l),0.);
-    float spec=pow(max(dot(n,normalize(l+vec3(0.,1.,0.))),0.),mix(75.,10.,finish.x));
-    float sheen=pow(1.-abs(n.y),3.)*(1.-.5*finish.y);
-    pixel=vec4(base*diffuse+vec3(finish.z*.045*spec+.032*sheen),1.);
+    float spec=pow(max(dot(n,normalize(l+vec3(0.,1.,0.))),0.),mix(75.,10.,surfaceFinish.x));
+    float sheen=pow(1.-abs(n.y),3.)*(1.-.5*surfaceFinish.y);
+    pixel=vec4(base*diffuse+vec3(surfaceFinish.z*.045*spec+.032*sheen),1.);
 }
 """

@@ -1,0 +1,18 @@
+app.pageheld.PhysicalBookTest:
+Error in openAndClosingPaperMeetAcrossTheGutter(app.pageheld.PhysicalBookTest):
+java.lang.AssertionError: Exposed binding or background inside the spread: [phase=0.64 x=267 y=70, phase=0.64 x=267 y=210, phase=0.64 x=267 y=350, phase=0.74 x=274 y=70, phase=0.74 x=274 y=210, phase=0.74 x=274 y=350, phase=0.87 x=286 y=70, phase=0.87 x=286 y=210, phase=0.87 x=286 y=350, phase=1.0 x=303 y=70, phase=1.0 x=303 y=210, phase=1.0 x=303 y=350, phase=0.87 x=286 y=70, phase=0.87 x=286 y=210, phase=0.87 x=286 y=350, phase=0.74 x=274 y=70, phase=0.74 x=274 y=210, phase=0.74 x=274 y=350, phase=0.64 x=267 y=70, phase=0.64 x=267 y=210, phase=0.64 x=267 y=350]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at app.pageheld.PhysicalBookTest.openAndClosingPaperMeetAcrossTheGutter(PhysicalBookTest.kt:47)
+
+
+Time: 0.341
+There was 1 failure:
+1) openAndClosingPaperMeetAcrossTheGutter(app.pageheld.PhysicalBookTest)
+java.lang.AssertionError: Exposed binding or background inside the spread: [phase=0.64 x=267 y=70, phase=0.64 x=267 y=210, phase=0.64 x=267 y=350, phase=0.74 x=274 y=70, phase=0.74 x=274 y=210, phase=0.74 x=274 y=350, phase=0.87 x=286 y=70, phase=0.87 x=286 y=210, phase=0.87 x=286 y=350, phase=1.0 x=303 y=70, phase=1.0 x=303 y=210, phase=1.0 x=303 y=350, phase=0.87 x=286 y=70, phase=0.87 x=286 y=210, phase=0.87 x=286 y=350, phase=0.74 x=274 y=70, phase=0.74 x=274 y=210, phase=0.74 x=274 y=350, phase=0.64 x=267 y=70, phase=0.64 x=267 y=210, phase=0.64 x=267 y=350]
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at app.pageheld.PhysicalBookTest.openAndClosingPaperMeetAcrossTheGutter(PhysicalBookTest.kt:47)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1

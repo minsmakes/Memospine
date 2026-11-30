@@ -3,25 +3,25 @@
 <h1 align="center">Memospine.</h1>
 
 <p align="center">
-  <a href="https://github.com/minsmakes/Pageheld/releases/latest/download/Pageheld.apk"><img src="docs/readme/download-android.svg" alt="Download phone edition"></a>
-  <a href="https://github.com/minsmakes/Pageheld/releases/latest/download/Pageheld-Tablet.apk"><img src="docs/readme/download-tablet.svg" alt="Download tablet edition"></a>
+  <a href="https://github.com/minsmakes/Pageheld/releases/download/v1.9.2/Pageheld.apk"><img src="docs/readme/download-android.svg" alt="Download phone edition"></a>
+  <a href="https://github.com/minsmakes/Pageheld/releases/download/v2.0/Memospine-Tablet.apk"><img src="docs/readme/download-tablet.svg" alt="Download tablet edition"></a>
 </p>
 
-<p align="center"><a href="https://github.com/minsmakes/Pageheld/releases/download/v2.0-rc.1/Memospine-Tablet.apk"><strong>Download Memospine 2.0 tablet preview</strong></a></p>
+<p align="center"><a href="https://github.com/minsmakes/Pageheld/releases/tag/v2.0"><strong>Memospine 2.0 tablet release notes</strong></a></p>
 
-<p align="center">Stable downloads above serve Pageheld 1.9.2 · Android 9 or newer</p>
+<p align="center">Tablet · Memospine 2.0 &nbsp; | &nbsp; Phone · Pageheld 1.9.2 &nbsp; | &nbsp; Android 9 or newer</p>
 
 Memospine (메모스파인) is a private Android library for personal journals &amp; memories. Write on ruled ivory paper, keep photos beside your words, and revisit pages by chapter or place. Your notebook stays on your device.
 
-## Physical book release candidate
+## Physical books
 
-Build 18 uses the animated Blender book in the Android app. Library displays cached, portrait-oriented books in nine shelf slots. Drag an undecorated part of the cover in Studio to see the other side. Select a photo and add the Polaroid frame to attach it. Drag the photo or its taped border to move them together, then choose **Done** to save. The front, back, spine and board edges share your chosen cloth and color. Each face keeps its own artwork. The chapter index uses that book’s cover material and color. The Library shares its paper color with the system status area and keeps the same backdrop while the book opens. The global tabs hide while you write and return when you leave the editor. [Model and rendering details](docs/design/v2.0/PHYSICAL_BOOK.md) · [Candidate checks and screenshots](docs/design/v2.0/PHYSICAL_BOOK_QA.md)
+Build 19 uses the animated Blender book in the Android app. Library displays cached, portrait-oriented books in nine shelf slots. Drag an undecorated part of the cover in Studio to see the other side. Select a photo and add the Polaroid frame to attach it. Drag the photo or its taped border to move them together, then choose **Done** to save. The front, back, spine and board edges share your chosen cloth and color. Each face keeps its own artwork. The paper folds into the gutter as the book opens and closes. The chapter index uses that book’s cover material and color. The Library shares its paper color with the system status area and keeps the same backdrop while the book opens. The global tabs hide while you write and return when you leave the editor. [Model and rendering details](docs/design/v2.0/PHYSICAL_BOOK.md) · [Release checks and screenshots](docs/design/v2.0/PHYSICAL_BOOK_QA.md)
 
 ## Memospine 2.0 on tablets
 
-The signed tablet preview is available on GitHub. If you already use Pageheld, export an encrypted backup from **Profile** before installing. Open `Memospine-Tablet.apk` on your tablet and choose **Update** over your current installation. The preview uses the existing app identity and signing certificate. [Tablet preview release](https://github.com/minsmakes/Pageheld/releases/tag/v2.0-rc.1)
+The signed tablet release is available on GitHub. If you already use Pageheld, export an encrypted backup from **Profile** before installing. Open `Memospine-Tablet.apk` on your tablet and choose **Update** over your current installation. The release uses the existing app identity and signing certificate. [Tablet release](https://github.com/minsmakes/Pageheld/releases/tag/v2.0)
 
-If Android reports a signature conflict, your installation uses a different signing key, such as the development key. Keep Pageheld installed while you export an encrypted backup outside the app and verify that you have the file and passphrase. To switch signing keys, you must then uninstall the old app, install the preview and restore the backup from **Profile → Import**. Uninstalling erases the journal stored in the app.
+If Android reports a signature conflict, your installation uses a different signing key, such as the development key. Keep Pageheld installed while you export an encrypted backup outside the app and verify that you have the file and passphrase. To switch signing keys, you must then uninstall the old app, install the release and restore the backup from **Profile → Import**. Uninstalling erases the journal stored in the app.
 
 Library holds nine books per shelf page. Select a book before opening Today or Moments. Entries and locations follow the selected book. Use **New Book** to create a cover, then open **Book Studio** to customize materials, lettering, photos and decorations. The phone edition continues to use the original single-notebook navigation.
 
@@ -39,11 +39,11 @@ These screenshots come from the running tablet candidate with a disposable journ
 
 [Today](docs/design/screenshots/v1.7/today.png) · [Diary cover](docs/design/screenshots/v1.7/cover.png) · [Chapter index](docs/design/screenshots/v1.7/chapters.png) · [Moments](docs/design/screenshots/v1.7/moments.png) · [Diary editor](docs/design/screenshots/v1.7/typed.png)
 
-## Install stable Pageheld on your Android device
+## Install on your Android device
 
-1. Choose **Download for phone** (Pageheld.apk) or **Download for tablet** (Pageheld-Tablet.apk). An APK is an Android app installer.
-2. Your browser may warn you about downloading an app file. Check that you followed the Pageheld link above before choosing **Download** or **Keep**.
-3. Tap the finished download, or find the downloaded APK in **Files → Downloads**. Pageheld comes from GitHub, outside Google Play. If Android asks for permission, tap **Settings**, enable **Allow from this source** for the browser or Files app that opened the download, then go back.
+1. Choose **Download for phone** (Pageheld.apk) or **Download for tablet** (Memospine-Tablet.apk). An APK is an Android app installer.
+2. Your browser may warn you about downloading an app file. Check that you followed the release link above before choosing **Download** or **Keep**.
+3. Tap the finished download, or find the downloaded APK in **Files → Downloads**. The installers come from GitHub. If Android asks for permission, tap **Settings**, enable **Allow from this source** for the browser or Files app that opened the download, then go back.
 4. Tap **Install**, then **Open**. Keep Google Play Protect enabled and allow it to scan the app if asked. If it flags the app as harmful, stop the installation.
 5. After installing, search your phone’s Settings for **Install unknown apps**, select the same browser or Files app, and turn **Allow from this source** off again. The wording varies by phone. [Android installation help](https://support.google.com/android/answer/9457058)
 
