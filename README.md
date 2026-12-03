@@ -2,14 +2,15 @@
 
 <h1 align="center">Memospine.</h1>
 
+<p align="center"><strong>Memospine 2.3 · Build 22 · Release candidate</strong></p>
+<p align="center">Phone and tablet · Android 9 or newer</p>
+<p align="center"><a href="docs/design/v2.3/RELEASE.md">v2.3 release notes and verification</a></p>
+
+<p align="center"><strong>Public downloads · v2.2</strong></p>
 <p align="center">
-  <a href="https://github.com/minsmakes/Pageheld/releases/download/v2.2/Memospine.apk"><img src="docs/readme/download-android.svg" alt="Download phone edition"></a>
-  <a href="https://github.com/minsmakes/Pageheld/releases/download/v2.2/Memospine-Tablet.apk"><img src="docs/readme/download-tablet.svg" alt="Download tablet edition"></a>
+  <a href="https://github.com/minsmakes/Pageheld/releases/download/v2.2/Memospine.apk"><img src="docs/readme/download-android.svg" alt="Download v2.2 phone edition"></a>
+  <a href="https://github.com/minsmakes/Pageheld/releases/download/v2.2/Memospine-Tablet.apk"><img src="docs/readme/download-tablet.svg" alt="Download v2.2 tablet edition"></a>
 </p>
-
-<p align="center"><a href="https://github.com/minsmakes/Pageheld/releases/tag/v2.2"><strong>Memospine v2.2 release notes</strong></a></p>
-
-<p align="center">Memospine 2.2 for phone and tablet · Android 9 or newer</p>
 
 Memospine (메모스파인) is a private Android library for personal journals &amp; memories. Write on ruled ivory paper, keep photos beside your words, and revisit pages by chapter or place. Your notebook stays on your device.
 
@@ -17,13 +18,15 @@ Memospine (메모스파인) is a private Android library for personal journals &
 
 Memospine uses the animated Blender book in the Android app. Library displays cached, portrait-oriented books in nine shelf slots. Drag an undecorated part of the cover in Studio to see the other side. Select a photo and add the Polaroid frame to attach it. Drag the photo or its taped border to move them together, then choose **Done** to save. The front, back, spine and board edges share your chosen cloth and color. Each face keeps its own artwork. Framed photos and border artwork can reach the rounded edge of either cover. Overhanging artwork clips at the cut edge. The paper folds into the gutter as the book opens and closes. The chapter index uses that book’s cover material and color. The Library shares its paper color with the system status area and keeps the same backdrop while the book opens. The global tabs hide while you write and return when you leave the editor. [Model and rendering details](docs/design/v2.0/PHYSICAL_BOOK.md) · [Release checks and screenshots](docs/design/v2.0/PHYSICAL_BOOK_QA.md)
 
-## Memospine 2.3 release candidate
+## What's new in Memospine 2.3
 
-The Mood and Weather tools display your selected emotion, condition and temperature in the existing writing toolbar. The writing tabs stay ivory with or without a selection and keep the paper at its original size. Each book keeps these values with the corresponding entry through draft saving, completion and encrypted backup. In **Photo**, choose **No frame** or **Paper frame** for an import or a selected attachment. Open the attachment preview to change its frame later. [Candidate features and verification](docs/design/v2.3/RELEASE.md)
+- The default stylus ballpoint uses AndroidX Ink for live rendering.
+- The Mood and Weather tabs stay ivory and preserve the full writing area. Your book keeps the selected mood, weather and temperature with the entry through draft saving, completion and encrypted backup. Find finished entries by mood or weather in **Moments**.
+- In **Photo**, choose **No frame** or **Paper frame** for each imported picture or video. You can change the frame later from the attachment preview.
 
-## Update to Memospine 2.2
+## Install the public release
 
-The signed phone and tablet installers are available on GitHub. If you already use Pageheld, export an encrypted backup from **Profile** before installing. Open `Memospine.apk` on your phone or `Memospine-Tablet.apk` on your tablet and choose **Update** over your current installation. The release uses the existing app identity and signing certificate. [Memospine v2.2 release](https://github.com/minsmakes/Pageheld/releases/tag/v2.2)
+The signed v2.2 phone and tablet installers are available on GitHub. If you already use Pageheld, export an encrypted backup from **Profile** before installing. Open `Memospine.apk` on your phone or `Memospine-Tablet.apk` on your tablet and choose **Update** over your current installation. The release uses the existing app identity and signing certificate. [Memospine v2.2 release](https://github.com/minsmakes/Pageheld/releases/tag/v2.2)
 
 If Android reports a signature conflict, your installation uses a different signing key, such as the development key. Keep Pageheld installed while you export an encrypted backup outside the app and verify that you have the file and passphrase. To switch signing keys, you must then uninstall the old app, install the release and restore the backup from **Profile → Import**. Uninstalling erases the journal stored in the app.
 
@@ -57,7 +60,7 @@ Today shows the local date and your latest writings. Choose **Today’s diary** 
 
 The toolbar switches between typing, pen, eraser, media, mood, weather and places. On wide tablets, the toolbar sits alongside the entry title to give the paper more vertical space. Text flows onto additional sheets as you write. Use **More → Add page** for a deliberate break. Tap the title to rename an entry, or choose the **Note** template under **Template & chapter**. The first import in each entry shows a short two-finger resizing hint. Tap a print to select it, drag to move and pinch to resize. Long-press to open the attachment viewer.
 
-In v2.2, choose **Done** to save your diary entry and return to its chapter. While you edit, changes stay in the open editor. If you go back or use **More → Navigate**, Memospine asks before discarding unsaved changes. Drafts saved in earlier versions are still available in your diary.
+Choose **Done** to save your diary entry and return to its chapter. In v2.3, the app also saves drafts as you write, including mood and weather, so you can reopen them later. When editing a finished entry, choose **Done** to save your changes.
 
 Choose **More → Appearance → Notebook theme** to switch between Sage, Denim, Rose and Umber. Each theme changes the interface and desk backgrounds. Tablet books keep their own cover colors. Use **Paper tone** to change the writing paper separately.
 
