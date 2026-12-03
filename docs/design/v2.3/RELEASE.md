@@ -1,6 +1,6 @@
 # Memospine 2.3 · Natural Writing & Meaningful Memories
 
-Candidate for Android phone and tablet, version 2.3 (22), application ID `app.pageheld`. The production baseline is tag `v2.2`, commit `e3f26c8`, version code 21. Distribution uses two APKs. Public download links continue to point to the last published release throughout acceptance testing.
+Android phone and tablet release, version 2.3 (22), application ID `app.pageheld`. The production baseline is tag `v2.2`, commit `e3f26c8`, version code 21. Distribution uses two signed APKs.
 
 ## Writing
 
@@ -18,7 +18,7 @@ Room schema 7 extends the existing Page record with observation source, station,
 
 The book owns each entry through its existing indexed book ID. A saved edit also updates the book modification timestamp in the same transaction. The encrypted archive carries the book, its entries, per-entry metadata, decorations, attachments and frame styles. Version 3 restores alongside earlier supported archive formats. Shareable book publishing remains future work. The app does not infer emotions or transmit them to a weather provider.
 
-New and reopened drafts checkpoint on the existing serialized journal queue. A checkpoint snapshots the immutable layout, encodes it off the main thread, and writes the entry and place links in one transaction. Explicit discard restores the original draft or removes a newly checkpointed draft. Done finalizes the same page ID. Existing finalized entries retain the explicit Done/discard lifecycle. Moments reads finalized pages from the selected book. The map and saved places keep their linked previews. Journal moments also exposes unlocated entries and can filter by weather or emotion. Hidden metadata is excluded from filter choices and matches.
+Choose **Done** to finalize an entry or **Keep draft** while leaving to save it for later. Both actions snapshot the layout, encode it off the main thread and write the entry, metadata and place links in one transaction on the journal queue. Discard keeps the last saved version or leaves a new entry unsaved. Moments reads finalized pages from the selected book. The map and saved places keep their linked previews. Journal moments also exposes unlocated entries and can filter by weather or emotion. Hidden metadata is excluded from filter choices and matches.
 
 ## Weather
 
@@ -30,7 +30,7 @@ Open-Meteo's free hosted service is for non-commercial use. Its dedicated commer
 
 ## Verification and release
 
-The signed candidate uses source commit [c79e555](https://github.com/minsmakes/Pageheld/commit/c79e5552f3c8aca6e094b9ce95adcfee0077011d). Both release builds passed lint with zero errors and 19 warnings each. The instrumentation runner reported 51 tests for each edition on the Galaxy Tab SM-X900. The suites include conditional fixtures. A separate live-provider test retrieved a historical observation of 4.5 °C in Berlin for 17 November 2025 at 11:00 UTC. [Phone results](verification/phone-tests.txt) · [Tablet results](verification/tablet-tests.txt) · [Live weather check](verification/live-weather.txt)
+The signed release uses source commit [b4cde24](https://github.com/minsmakes/Memospine/commit/b4cde24202fd85a15cda9fde41c7a81f03a30696). Both release builds passed lint with zero errors and 19 warnings each. The instrumentation runner reported 51 tests for each edition on the Galaxy Tab SM-X900. The suites include conditional fixtures. A separate live-provider test retrieved a historical observation of 4.5 °C in Berlin for 17 November 2025 at 11:00 UTC. [Phone results](verification/phone-tests.txt) · [Tablet results](verification/tablet-tests.txt) · [Live weather check](verification/live-weather.txt)
 
 The layout checks sampled the rendered ivory pixels in both tools before and after selection. On a 350 dp layout and a wide tablet layout, the writing surface had identical pixel bounds and the same text on each sheet with metadata empty, filled or hidden. An independent check on the signed phone APK selected Peaceful, Snowy and −3.5 °C through the actual pickers. After saving and restarting the app, all three values appeared in Moments and again after opening the linked entry. The migration and encrypted-backup tests exercised draft finalization, book membership, metadata visibility and restored attachments. [Tablet toolbar with sample metadata](verification/tablet-metadata.png)
 
@@ -38,10 +38,11 @@ The layout checks sampled the rendered ivory pixels in both tools before and aft
 
 | Edition | Upgrade | Data checked after relaunch |
 | --- | --- | --- |
-| Tablet, Galaxy Tab SM-X900 | Signed 2.2 → 2.3 on the existing installation | Original install timestamp and all 11 sampled Library labels, including book titles, were preserved. Only label hashes were compared. |
-| Phone, Android API 36 emulator | Signed 2.2 → 2.3 on a seeded installation | Original install timestamp and all 14 sampled labels were preserved, including a diary entry written and saved in 2.2. |
+| Tablet, Galaxy Tab SM-X900 | Signed 2.2 → 2.3 candidate on the existing installation | Original install timestamp and all 11 sampled Library labels, including book titles, were preserved. Only label hashes were compared. |
+| Phone, Android API 36 emulator | Signed 2.2 → 2.3 candidate on a seeded installation | Original install timestamp and all 14 sampled labels were preserved, including a diary entry written and saved in 2.2. |
+| Tablet, Galaxy Tab SM-X900 | Signed 2.3 candidate → final 2.3 | Original install timestamp was preserved. The installed APK matched the signed release hash and the app opened. |
 
-Both upgrades used Android's in-place installer. Both APKs have the same application ID and signing certificate as the corresponding v2.2 release. Local installers are under `app/build/outputs/apk/release/v2.3-candidate/` as `Memospine.apk` and `Memospine-Tablet.apk`. [Signing certificate comparisons](verification/signatures.txt) · [Installer SHA-256 checksums](verification/SHA256SUMS.txt)
+The upgrades used Android's in-place installer. Both APKs have the same application ID and signing certificate as the corresponding v2.2 release. [Signing certificate comparisons](verification/signatures.txt) · [Installer SHA-256 checksums](verification/SHA256SUMS.txt)
 
 ### Handwriting measurements
 
@@ -50,10 +51,10 @@ The same Galaxy Tab drew 12 injected stylus strokes on a sheet with 160 existing
 | Build | Window frames observed | Median | 95th percentile | Frames over 16.67 ms |
 | --- | ---: | ---: | ---: | ---: |
 | 2.2 baseline | 455 | 10.06 ms | 13.10 ms | 6 |
-| 2.3 candidate | 21 | 13.70 ms | 21.55 ms | 6 |
+| 2.3 handwriting candidate | 21 | 13.70 ms | 21.55 ms | 6 |
 
 The new live ink surface updates independently of the app window, so the two rows sample different parts of the drawing work. They cannot establish a change in pen-to-ink latency. Physical latency, sustained 120 Hz handwriting and memory use over a long writing session remain unmeasured.
 
 ### Publication status
 
-The signed candidate is installed on the owner's Galaxy Tab for hands-on testing. The owner's observations on rapid and small writing, pressure, tilt, erasing and palm contact on a decorated page are pending. The production tag and public v2.3 release await that check. The current public installers are available on the [v2.2 release page](https://github.com/minsmakes/Pageheld/releases/tag/v2.2).
+The owner tested the S Pen on their Galaxy Tab and approved release after removing automatic page saves. The owner reported a positive overall writing experience. Individual results for pressure, tilt and palm contact were not recorded. [Memospine v2.3 on GitHub](https://github.com/minsmakes/Memospine/releases/tag/v2.3)

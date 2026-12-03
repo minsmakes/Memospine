@@ -2,14 +2,14 @@
 
 <h1 align="center">Memospine.</h1>
 
-<p align="center"><strong>Memospine 2.3 · Build 22 · Release candidate</strong></p>
+<p align="center"><strong>Memospine 2.3 · Build 22</strong></p>
 <p align="center">Phone and tablet · Android 9 or newer</p>
 <p align="center"><a href="docs/design/v2.3/RELEASE.md">v2.3 release notes and verification</a></p>
 
-<p align="center"><strong>Public downloads · v2.2</strong></p>
+<p align="center"><strong>Public downloads · v2.3</strong></p>
 <p align="center">
-  <a href="https://github.com/minsmakes/Pageheld/releases/download/v2.2/Memospine.apk"><img src="docs/readme/download-android.svg" alt="Download v2.2 phone edition"></a>
-  <a href="https://github.com/minsmakes/Pageheld/releases/download/v2.2/Memospine-Tablet.apk"><img src="docs/readme/download-tablet.svg" alt="Download v2.2 tablet edition"></a>
+  <a href="https://github.com/minsmakes/Memospine/releases/download/v2.3/Memospine.apk"><img src="docs/readme/download-android.svg" alt="Download v2.3 phone edition"></a>
+  <a href="https://github.com/minsmakes/Memospine/releases/download/v2.3/Memospine-Tablet.apk"><img src="docs/readme/download-tablet.svg" alt="Download v2.3 tablet edition"></a>
 </p>
 
 Memospine (메모스파인) is a private Android library for personal journals &amp; memories. Write on ruled ivory paper, keep photos beside your words, and revisit pages by chapter or place. Your notebook stays on your device.
@@ -26,7 +26,7 @@ Memospine uses the animated Blender book in the Android app. Library displays ca
 
 ## Install the public release
 
-The signed v2.2 phone and tablet installers are available on GitHub. If you already use Pageheld, export an encrypted backup from **Profile** before installing. Open `Memospine.apk` on your phone or `Memospine-Tablet.apk` on your tablet and choose **Update** over your current installation. The release uses the existing app identity and signing certificate. [Memospine v2.2 release](https://github.com/minsmakes/Pageheld/releases/tag/v2.2)
+The signed v2.3 phone and tablet installers are available on GitHub. If you already use Pageheld, export an encrypted backup from **Profile** before installing. Open `Memospine.apk` on your phone or `Memospine-Tablet.apk` on your tablet and choose **Update** over your current installation. The release uses the existing app identity and signing certificate. [Memospine v2.3 release](https://github.com/minsmakes/Memospine/releases/tag/v2.3)
 
 If Android reports a signature conflict, your installation uses a different signing key, such as the development key. Keep Pageheld installed while you export an encrypted backup outside the app and verify that you have the file and passphrase. To switch signing keys, you must then uninstall the old app, install the release and restore the backup from **Profile → Import**. Uninstalling erases the journal stored in the app.
 
@@ -60,7 +60,7 @@ Today shows the local date and your latest writings. Choose **Today’s diary** 
 
 The toolbar switches between typing, pen, eraser, media, mood, weather and places. On wide tablets, the toolbar sits alongside the entry title to give the paper more vertical space. Text flows onto additional sheets as you write. Use **More → Add page** for a deliberate break. Tap the title to rename an entry, or choose the **Note** template under **Template & chapter**. The first import in each entry shows a short two-finger resizing hint. Tap a print to select it, drag to move and pinch to resize. Long-press to open the attachment viewer.
 
-Choose **Done** to save your diary entry and return to its chapter. In v2.3, the app also saves drafts as you write, including mood and weather, so you can reopen them later. When editing a finished entry, choose **Done** to save your changes.
+Choose **Done** to save your diary entry, including mood and weather, and return to its chapter. To save an unfinished entry as a draft, choose **Keep draft** when leaving the editor. Edits stay in the open editor until you choose to save.
 
 Choose **More → Appearance → Notebook theme** to switch between Sage, Denim, Rose and Umber. Each theme changes the interface and desk backgrounds. Tablet books keep their own cover colors. Use **Paper tone** to change the writing paper separately.
 
