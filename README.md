@@ -17,6 +17,10 @@ Memospine (메모스파인) is a private Android library for personal journals &
 
 Memospine uses the animated Blender book in the Android app. Library displays cached, portrait-oriented books in nine shelf slots. Drag an undecorated part of the cover in Studio to see the other side. Select a photo and add the Polaroid frame to attach it. Drag the photo or its taped border to move them together, then choose **Done** to save. The front, back, spine and board edges share your chosen cloth and color. Each face keeps its own artwork. Framed photos and border artwork can reach the rounded edge of either cover. Overhanging artwork clips at the cut edge. The paper folds into the gutter as the book opens and closes. The chapter index uses that book’s cover material and color. The Library shares its paper color with the system status area and keeps the same backdrop while the book opens. The global tabs hide while you write and return when you leave the editor. [Model and rendering details](docs/design/v2.0/PHYSICAL_BOOK.md) · [Release checks and screenshots](docs/design/v2.0/PHYSICAL_BOOK_QA.md)
 
+## Memospine 2.3 release candidate
+
+The Mood and Weather tools display your selected emotion, condition and temperature in the existing writing toolbar. The writing tabs stay ivory with or without a selection and keep the paper at its original size. Each book keeps these values with the corresponding entry through draft saving, completion and encrypted backup. In **Photo**, choose **No frame** or **Paper frame** for an import or a selected attachment. Open the attachment preview to change its frame later. [Candidate features and verification](docs/design/v2.3/RELEASE.md)
+
 ## Update to Memospine 2.2
 
 The signed phone and tablet installers are available on GitHub. If you already use Pageheld, export an encrypted backup from **Profile** before installing. Open `Memospine.apk` on your phone or `Memospine-Tablet.apk` on your tablet and choose **Update** over your current installation. The release uses the existing app identity and signing certificate. [Memospine v2.2 release](https://github.com/minsmakes/Pageheld/releases/tag/v2.2)
@@ -53,7 +57,7 @@ Today shows the local date and your latest writings. Choose **Today’s diary** 
 
 The toolbar switches between typing, pen, eraser, media, mood, weather and places. On wide tablets, the toolbar sits alongside the entry title to give the paper more vertical space. Text flows onto additional sheets as you write. Use **More → Add page** for a deliberate break. Tap the title to rename an entry, or choose the **Note** template under **Template & chapter**. The first import in each entry shows a short two-finger resizing hint. Tap a print to select it, drag to move and pinch to resize. Long-press to open the attachment viewer.
 
-Choose **Done** to save your diary entry and return to its chapter. While you edit, changes stay in the open editor. If you go back or use **More → Navigate**, Memospine asks before discarding unsaved changes. Drafts saved in earlier versions are still available in your diary.
+In v2.2, choose **Done** to save your diary entry and return to its chapter. While you edit, changes stay in the open editor. If you go back or use **More → Navigate**, Memospine asks before discarding unsaved changes. Drafts saved in earlier versions are still available in your diary.
 
 Choose **More → Appearance → Notebook theme** to switch between Sage, Denim, Rose and Umber. Each theme changes the interface and desk backgrounds. Tablet books keep their own cover colors. Use **Paper tone** to change the writing paper separately.
 

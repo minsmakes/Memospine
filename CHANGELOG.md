@@ -1,5 +1,13 @@
 # Memospine changelog
 
+## 2.3 · build 22 · release candidate
+
+- The default stylus ballpoint uses AndroidX Ink, timestamped samples, transient motion prediction on supported devices and a dedicated live rendering surface.
+- Books keep entry weather, optional temperature, a primary emotion and additional or custom feelings. The existing Mood and Weather tabs stay ivory and preserve the writing area for every selection. Moments can revisit finalized entries by emotion or weather.
+- Drafts checkpoint locally. The Room upgrade and encrypted archive preserve older journal content, placement and handwriting.
+- Imported pictures and videos can be displayed with a paper frame or unframed. The frame choice is saved per attachment.
+- [Implementation, device checks and release status](docs/design/v2.3/RELEASE.md)
+
 ## 2.2 · build 21
 
 - Artwork follows the curved rim of both cover boards. Overhanging photos and frames clip at the physical edge, and the sidewalls keep the selected binding material.
