@@ -89,25 +89,6 @@ internal class WritingSession(
             weatherStation = null, weatherObserved = null))
     }
 
-    private var checkpointTask: Job? = null
-    private var dirtyDraft = false
-    private var wroteDraft = false
-    private var checkpointVersion = 0L
-    var draftSaved by mutableStateOf(false)
-        private set
-
-    private fun changed() {
-        if (!initial.draft || locked) return
-        checkpointVersion++
-        dirtyDraft = true
-        draftSaved = false
-        if (checkpointTask?.isActive == true) return
-        checkpointTask = scope.launch {
-            delay(450)
-            checkpoint()
-        }
-    }
-
     private suspend fun writeWithPlaces(saved: Page, attached: List<DiaryLocation>) {
         book.db.withTransaction {
             book.dao.save(saved)
@@ -115,36 +96,6 @@ internal class WritingSession(
                 .forEach { book.dao.removeLocation(saved.id, it.id) }
             attached.forEach { book.dao.writeLocation(it) }
             saved.modifiedAt?.let { book.library.entryChanged(saved.bookId, it) }
-        }
-    }
-
-    // Capture immutable editor state on the UI thread, encode large layouts on the journal queue.
-    fun checkpoint() {
-        if (!dirtyDraft || locked) return
-        dirtyDraft = false
-        wroteDraft = true
-        val version = checkpointVersion
-        val snapshot = datedPage()
-        val art = persistedLayout()
-        val attached = places
-        val result = CompletableDeferred<Unit>()
-        book.queue {
-            try {
-                writeWithPlaces(snapshot.copy(notebookLayout = art.encode()), attached)
-                result.complete(Unit)
-            } catch (e: Exception) { result.completeExceptionally(e) }
-        }
-        scope.launch {
-            try {
-                result.await()
-                if (version == checkpointVersion && !locked) draftSaved = true
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                if (version == checkpointVersion && !locked) {
-                    dirtyDraft = true
-                    status = "Save failed"
-                }
-            }
         }
     }
 
@@ -211,11 +162,8 @@ internal class WritingSession(
             else art
         if (page.weather != next.weather || page.temperatureC != next.temperatureC ||
             page.weatherSource != next.weatherSource || page.entryMillis() != next.entryMillis()) weatherRevision++
-        val contentChanged = next != page || art.lines !== layout.lines || art.prints !== layout.prints ||
-            art.decorations !== layout.decorations || art.sheetIds !== layout.sheetIds
         layout = stored
         page = next
-        if (contentChanged) changed()
         if (status == "Save failed") status = "Saved"
     }
 
@@ -228,7 +176,6 @@ internal class WritingSession(
         places = if (index >= 0) places.toMutableList().apply {
             this[index] = place.copy(position = this[index].position)
         } else places + place.copy(position = (places.lastOrNull()?.position ?: -1) + 1)
-        changed()
     }
 
     fun movePlace(id: String, delta: Int) {
@@ -240,12 +187,10 @@ internal class WritingSession(
             this[index] = this[other].copy(position = place.position)
             this[other] = place.copy(position = places[other].position)
         }
-        changed()
     }
 
     fun removePlace(id: String) {
         places = places.filterNot { it.id == id }
-        changed()
     }
 
     fun setPrintFrame(name: String, style: String) {
@@ -298,11 +243,7 @@ internal class WritingSession(
     fun leave(complete: Boolean, keepDraft: Boolean = false, destination: (Page) -> Unit) {
         flushInput()
         if (locked) return
-        checkpointTask?.cancel()
-        dirtyDraft = false
-        checkpointVersion++
-        val discard = !complete && !keepDraft
-        if (discard && !wroteDraft) {
+        if (!complete && !keepDraft) {
             discardImports()
             destination(initial)
             return
@@ -316,10 +257,9 @@ internal class WritingSession(
         val save = CompletableDeferred<Page>()
         book.queue {
             try {
-                val saved = if (discard) initial else captured.copy(notebookLayout = capturedLayout.encode())
-                if (discard && newEntry) book.dao.removePage(initial.id)
-                else writeWithPlaces(saved, if (discard) initialPlaces else finalPlaces)
-                if (!discard) runCatching { book.releaseUnused(removedFiles) }
+                val saved = captured.copy(notebookLayout = capturedLayout.encode())
+                writeWithPlaces(saved, finalPlaces)
+                runCatching { book.releaseUnused(removedFiles) }
                 save.complete(saved)
             } catch (e: Exception) {
                 save.completeExceptionally(e)
@@ -329,14 +269,13 @@ internal class WritingSession(
         scope.launch {
             try {
                 val final = save.await()
-                if (discard) discardImports() else imported.clear()
+                imported.clear()
                 page = final
                 if (complete) completedPage = final
                 status = "Saved"
                 destination(final)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                dirtyDraft = initial.draft
                 status = "Save failed"
                 error =
                     "Couldn’t save this entry. Your edits are still here. Check storage and try again."
@@ -358,7 +297,7 @@ internal class WritingEditorModel : ViewModel() {
     }
 
     fun clear() {
-        session?.takeUnless { it.locked }?.let { if (it.initial.draft) it.checkpoint() else it.discardImports() }
+        session?.takeUnless { it.locked }?.discardImports()
         session = null
     }
 
@@ -414,7 +353,7 @@ internal fun DiaryEditor(
     DisposableEffect(session, lifecycle) {
         val observer =
             androidx.lifecycle.LifecycleEventObserver { _, event ->
-                if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { session.flushInput(); session.checkpoint() }
+                if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) session.flushInput()
             }
         lifecycle.addObserver(observer)
         onDispose {
@@ -427,7 +366,7 @@ internal fun DiaryEditor(
     val art = session.layout
     val savingLabel =
         when (session.status) {
-            "Saved" -> if (session.draftSaved) wording("Draft saved", "초안 저장됨") else if (session.hasUnsavedChanges || page.draft)
+            "Saved" -> if (session.hasUnsavedChanges || session.newEntry)
                 wording("Unsaved", "저장되지 않음") else wording("✓ Saved", "✓ 저장됨")
             "Saving…" -> wording("Saving…", "저장 중…")
             "Save failed" -> wording("Save failed", "저장 실패")

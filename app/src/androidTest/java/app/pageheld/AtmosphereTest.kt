@@ -45,14 +45,21 @@ class AtmosphereTest {
                 val editor = WritingSession(page, notebook, this, initialPlaces=db.journal().locationsFor("p"))
                 editor.manualWeather("Snowy", -2.0)
                 editor.update(editor.page.withEmotions(listOf("Peaceful","Tired","At home")))
-                editor.checkpoint()
-                notebook.dao.pages().first { it.single().temperatureC == -2.0 }
+                delay(750)
+                assertEquals(page, notebook.dao.page("p"))
+                val kept = CompletableDeferred<Page>()
+                editor.leave(false, keepDraft = true) { kept.complete(it) }
+                assertTrue(withTimeout(5000) { kept.await() }.draft)
             }
             open().useDatabase { db ->
                 val notebook = Notebook(ctx, db)
                 val draft = db.journal().page("p")!!
                 assertTrue(draft.draft)
                 assertEquals(listOf("Peaceful","Tired","At home"), draft.emotions())
+                val abandoned = WritingSession(draft, notebook, this)
+                abandoned.manualWeather("Sunny", 20.0)
+                abandoned.leave(false) { assertEquals(draft, it) }
+                assertEquals(draft, db.journal().page("p"))
                 val editor = WritingSession(draft, notebook, this, initialPlaces=db.journal().locationsFor("p"))
                 val done = CompletableDeferred<Page>()
                 editor.leave(true) { done.complete(it) }
