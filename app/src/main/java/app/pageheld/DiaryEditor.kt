@@ -31,6 +31,7 @@ internal class WritingSession(
     private val scope: CoroutineScope,
     prefs: Map<String, String> = emptyMap(),
     private val initialPlaces: List<DiaryLocation> = emptyList(),
+    val newEntry: Boolean = false,
 ) {
     var page by mutableStateOf(initial)
         private set
@@ -72,6 +73,83 @@ internal class WritingSession(
         set(value) {
             book.inkClipboard.value = value
         }
+
+    var weatherRevision = 0L
+        private set
+    var autoWeatherAttempted = false
+    var weatherStatus by mutableStateOf("")
+    fun beginWeatherEdit() {
+        weatherRevision++
+        weatherStatus = ""
+    }
+    fun manualWeather(condition: String, temperature: Double?) {
+        weatherRevision++
+        weatherStatus = ""
+        update(page.copy(weather = condition, temperatureC = temperature, weatherSource = "manual",
+            weatherStation = null, weatherObserved = null))
+    }
+
+    private var checkpointTask: Job? = null
+    private var dirtyDraft = false
+    private var wroteDraft = false
+    private var checkpointVersion = 0L
+    var draftSaved by mutableStateOf(false)
+        private set
+
+    private fun changed() {
+        if (!initial.draft || locked) return
+        checkpointVersion++
+        dirtyDraft = true
+        draftSaved = false
+        if (checkpointTask?.isActive == true) return
+        checkpointTask = scope.launch {
+            delay(450)
+            checkpoint()
+        }
+    }
+
+    private suspend fun writeWithPlaces(saved: Page, attached: List<DiaryLocation>) {
+        book.db.withTransaction {
+            book.dao.save(saved)
+            book.dao.locationsFor(saved.id).filter { old -> attached.none { it.id == old.id } }
+                .forEach { book.dao.removeLocation(saved.id, it.id) }
+            attached.forEach { book.dao.writeLocation(it) }
+            saved.modifiedAt?.let { book.library.entryChanged(saved.bookId, it) }
+        }
+    }
+
+    // Capture immutable editor state on the UI thread, encode large layouts on the journal queue.
+    fun checkpoint() {
+        if (!dirtyDraft || locked) return
+        dirtyDraft = false
+        wroteDraft = true
+        val version = checkpointVersion
+        val snapshot = datedPage()
+        val art = persistedLayout()
+        val attached = places
+        val result = CompletableDeferred<Unit>()
+        book.queue {
+            try {
+                writeWithPlaces(snapshot.copy(notebookLayout = art.encode()), attached)
+                result.complete(Unit)
+            } catch (e: Exception) { result.completeExceptionally(e) }
+        }
+        scope.launch {
+            try {
+                result.await()
+                if (version == checkpointVersion && !locked) draftSaved = true
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                if (version == checkpointVersion && !locked) {
+                    dirtyDraft = true
+                    status = "Save failed"
+                }
+            }
+        }
+    }
+
+    private fun datedPage() = page.copy(modifiedAt = System.currentTimeMillis(),
+        entryZone = page.entryZone ?: java.time.ZoneId.systemDefault().id.takeIf { newEntry })
 
     var rawInput: android.view.MotionEvent? = null
         private set
@@ -131,8 +209,13 @@ internal class WritingSession(
             if (record && hasEdits && art.sheetIds === layout.sheetIds)
                 art.withSheetCount(maxOf(art.contentCount(sheets.size), art.sheet + 1))
             else art
+        if (page.weather != next.weather || page.temperatureC != next.temperatureC ||
+            page.weatherSource != next.weatherSource || page.entryMillis() != next.entryMillis()) weatherRevision++
+        val contentChanged = next != page || art.lines !== layout.lines || art.prints !== layout.prints ||
+            art.decorations !== layout.decorations || art.sheetIds !== layout.sheetIds
         layout = stored
         page = next
+        if (contentChanged) changed()
         if (status == "Save failed") status = "Saved"
     }
 
@@ -145,6 +228,7 @@ internal class WritingSession(
         places = if (index >= 0) places.toMutableList().apply {
             this[index] = place.copy(position = this[index].position)
         } else places + place.copy(position = (places.lastOrNull()?.position ?: -1) + 1)
+        changed()
     }
 
     fun movePlace(id: String, delta: Int) {
@@ -156,10 +240,17 @@ internal class WritingSession(
             this[index] = this[other].copy(position = place.position)
             this[other] = place.copy(position = places[other].position)
         }
+        changed()
     }
 
     fun removePlace(id: String) {
         places = places.filterNot { it.id == id }
+        changed()
+    }
+
+    fun setPrintFrame(name: String, style: String) {
+        val position = layout.prints[name] ?: return
+        update(art = layout.copy(prints = layout.prints + (name to position.copy(frameStyle = style))))
     }
 
     fun removeAttachment(name: String) {
@@ -204,30 +295,32 @@ internal class WritingSession(
         )
     }
 
-    fun leave(complete: Boolean, destination: (Page) -> Unit) {
+    fun leave(complete: Boolean, keepDraft: Boolean = false, destination: (Page) -> Unit) {
         flushInput()
         if (locked) return
-        if (!complete) {
+        checkpointTask?.cancel()
+        dirtyDraft = false
+        checkpointVersion++
+        val discard = !complete && !keepDraft
+        if (discard && !wroteDraft) {
             discardImports()
             destination(initial)
             return
         }
         locked = true
-        val final = page.copy(draft = false, notebookLayout = persistedLayout().encode())
+        val captured = datedPage().copy(draft = keepDraft)
+        val capturedLayout = persistedLayout()
         val finalPlaces = places
-        val retainedFiles = layout.decorations.values.flatten().filter { it.kind=="photo" }.map { it.asset }.toSet() + final.files().toSet() + finalPlaces.flatMap { it.media.lines() }
+        val retainedFiles = layout.decorations.values.flatten().filter { it.kind=="photo" }.map { it.asset }.toSet() + captured.files().toSet() + finalPlaces.flatMap { it.media.lines() }
         val removedFiles = (initial.files().toSet() + originalLayout.photoDecorations() + imported) - retainedFiles
-        val save = CompletableDeferred<Unit>()
+        val save = CompletableDeferred<Page>()
         book.queue {
             try {
-                book.db.withTransaction {
-                    book.dao.save(final)
-                    initialPlaces.filter { previous -> finalPlaces.none { it.id == previous.id } }
-                        .forEach { book.dao.removeLocation(final.id, it.id) }
-                    finalPlaces.forEach { book.dao.writeLocation(it) }
-                }
-                runCatching { book.releaseUnused(removedFiles) }
-                save.complete(Unit)
+                val saved = if (discard) initial else captured.copy(notebookLayout = capturedLayout.encode())
+                if (discard && newEntry) book.dao.removePage(initial.id)
+                else writeWithPlaces(saved, if (discard) initialPlaces else finalPlaces)
+                if (!discard) runCatching { book.releaseUnused(removedFiles) }
+                save.complete(saved)
             } catch (e: Exception) {
                 save.completeExceptionally(e)
             }
@@ -235,14 +328,15 @@ internal class WritingSession(
         status = "Saving…"
         scope.launch {
             try {
-                save.await()
-                imported.clear()
+                val final = save.await()
+                if (discard) discardImports() else imported.clear()
                 page = final
-                completedPage = final
+                if (complete) completedPage = final
                 status = "Saved"
                 destination(final)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
+                dirtyDraft = initial.draft
                 status = "Save failed"
                 error =
                     "Couldn’t save this entry. Your edits are still here. Check storage and try again."
@@ -257,14 +351,14 @@ internal class WritingEditorModel : ViewModel() {
     var session: WritingSession? = null
         private set
 
-    fun open(page: Page, book: Notebook, prefs: Map<String, String>, places: List<DiaryLocation>): WritingSession {
+    fun open(page: Page, book: Notebook, prefs: Map<String, String>, places: List<DiaryLocation>, newEntry: Boolean): WritingSession {
         session?.takeIf { it.initial.id == page.id && it.book === book }?.let { return it }
         clear()
-        return WritingSession(page, book, viewModelScope, prefs, places).also { session = it }
+        return WritingSession(page, book, viewModelScope, prefs, places, newEntry).also { session = it }
     }
 
     fun clear() {
-        session?.takeUnless { it.locked }?.discardImports()
+        session?.takeUnless { it.locked }?.let { if (it.initial.draft) it.checkpoint() else it.discardImports() }
         session = null
     }
 
@@ -299,13 +393,14 @@ internal fun DiaryEditor(
     motion: Boolean,
     attachment: String,
     navigate: (String) -> Unit,
+    newEntry: Boolean = false,
     close: (Page) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val host = LocalActivity.current as androidx.activity.ComponentActivity
     val model = remember(host) { ViewModelProvider(host)[WritingEditorModel::class.java] }
     val session = remember(initial.id, book) {
-        model.open(initial, book, prefs, locations.filter { it.pageId == initial.id })
+        model.open(initial, book, prefs, locations.filter { it.pageId == initial.id }, newEntry)
     }
     fun exit(saved: Page) {
         model.clear()
@@ -319,7 +414,7 @@ internal fun DiaryEditor(
     DisposableEffect(session, lifecycle) {
         val observer =
             androidx.lifecycle.LifecycleEventObserver { _, event ->
-                if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) session.flushInput()
+                if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { session.flushInput(); session.checkpoint() }
             }
         lifecycle.addObserver(observer)
         onDispose {
@@ -332,7 +427,7 @@ internal fun DiaryEditor(
     val art = session.layout
     val savingLabel =
         when (session.status) {
-            "Saved" -> if (session.hasUnsavedChanges || page.draft)
+            "Saved" -> if (session.draftSaved) wording("Draft saved", "초안 저장됨") else if (session.hasUnsavedChanges || page.draft)
                 wording("Unsaved", "저장되지 않음") else wording("✓ Saved", "✓ 저장됨")
             "Saving…" -> wording("Saving…", "저장 중…")
             "Save failed" -> wording("Save failed", "저장 실패")
@@ -357,7 +452,7 @@ internal fun DiaryEditor(
         session.flushInput()
         if (complete) session.leave(true) {}
         else if (session.hasUnsavedChanges) confirmExit = dest
-        else session.leave(false, dest)
+        else session.leave(false, destination = dest)
     }
     BackHandler { if (panel.isNotBlank()) panel = "" else leave() }
     fun mode(name: String) {
@@ -374,11 +469,12 @@ internal fun DiaryEditor(
             hintedPrint = null
         }
     }
+    var importFrame by rememberSaveable { mutableStateOf(PAPER_FRAME) }
     fun attach(file: File, sheet: Int) {
         session.trackImport(file.name)
         val layout=session.layout
         session.update(session.page.copy(media=(session.page.files()+file.name).joinToString("\n")),
-            layout.copy(mode="Photo",resizeHintSeen=true,prints=layout.prints+(file.name to PrintPosition(sheet))))
+            layout.copy(mode="Photo",resizeHintSeen=true,prints=layout.prints+(file.name to PrintPosition(sheet, frameStyle = importFrame))))
         selected=file.name
         hintedPrint=if(layout.resizeHintSeen) null else file.name
     }
@@ -500,12 +596,17 @@ internal fun DiaryEditor(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    page.title.ifBlank { displayStamp(page.created, if (compact) "MMMd" else "yMMMEd") },
+                    page.title.ifBlank { page.entryStamp(if (compact) "MMMd" else "yMMMEd", LocalConfiguration.current.locales[0]) },
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                     fontSize = uiSp(if (compact) 16 else 22),
                     lineHeight = uiSp(if (compact) 19 else 26),
                 )
-                if (compact) Text(savingLabel, color = statusColor, fontSize = uiSp(11), lineHeight = uiSp(14), maxLines = 1)
+                val dated = page.title.isNotBlank() && page.hasVisibleAtmosphere()
+                if (compact || dated) {
+                    val day = if (dated) page.entryStamp("MMMd", LocalConfiguration.current.locales[0]) else ""
+                    Text(listOf(day, if (compact) savingLabel else "").filter(String::isNotBlank).joinToString(" · "),
+                        color=statusColor, fontSize=uiSp(11), lineHeight=uiSp(14), maxLines=1, overflow=TextOverflow.Ellipsis)
+                }
             }
             Row(
                 Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
@@ -539,26 +640,36 @@ internal fun DiaryEditor(
                     .then(if (tablet) Modifier.shadow(2.dp, barShape) else Modifier)
                     .clip(barShape)
                     .border(if (tablet) .6.dp else 1.dp, if (tablet) navRule else edge, barShape)
-                    .background(if (tablet) navChip else notebookBackground)
+                    .background(ivory)
                     .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 4.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val width = toolWidth
-                (if(tablet) listOf("Pen","Type","Eraser","Lasso","Photo","Camera","Video","Stickers","Place","Undo","Redo","Pages","More","Mood","Weather") else toolNames).forEachIndexed { i, name ->
+                val toolHeight = if (tablet) 34.dp else 46.dp
+                val ordered = if (tablet) listOf("Pen","Type","Mood","Weather","Eraser","Lasso","Photo","Camera","Video","Stickers","Place","Undo","Redo","Pages","More")
+                    else listOf("Type","Pen","Mood","Weather","Eraser","Photo","Place","Undo","Redo","More")
+                ordered.forEach { name ->
                     Box {
                         val active = art.mode == name || panel == name
+                        val value = if (page.hideAtmosphere) "" else when (name) {
+                            "Mood" -> emotionName(page.mood)
+                            "Weather" -> page.weatherCaption()
+                            else -> ""
+                        }
                         Column(
-                            Modifier.width(width)
-                                .height(if(tablet) 34.dp else 46.dp)
+                            Modifier.then(if (value.isBlank()) Modifier.width(width) else
+                                Modifier.widthIn(min = width, max = if (tablet) 148.dp else 134.dp))
+                                .height(toolHeight)
                                 .clip(barShape)
-                                .background(if (active && tablet) navOlive.copy(alpha = .27f) else if (active) pale else Color.Transparent)
+                                .then(if (active) Modifier.border(1.dp, sage, barShape) else Modifier)
                                 .clickable(
                                     enabled =
                                         !session.locked &&
                                             (name != "Undo" || session.past.isNotEmpty()) &&
                                             (name != "Redo" || session.future.isNotEmpty())
                                 ) {
+                                    if (session.finishInput != null) return@clickable
                                     session.flushInput()
                                     panel = ""
                                     when (name) {
@@ -584,18 +695,33 @@ internal fun DiaryEditor(
                                         }
                                     }
                                 }
-                                .semantics { contentDescription = name },
+                                .semantics {
+                                    contentDescription = name
+                                    if (value.isNotEmpty()) stateDescription = value
+                                },
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
                             val toolIndex=toolNames.indexOf(name)
-                            Glyph(toolIcons.getOrNull(toolIndex) ?: if(name=="Camera") "camera" else if(name=="Video") "video" else if(name=="Pages") "book-open" else if(name=="Lasso") "layers" else "leaf", size = 18)
-                            if(!tablet) Text(wording(name, koreanTools.getOrNull(toolIndex) ?: when(name) {"Camera"->"카메라";"Video"->"비디오";"Pages"->"페이지";"Lasso"->"올가미";else->"스티커"}), fontSize = uiSp(13), maxLines = 1)
+                            if (value.isNotEmpty()) {
+                                if (tablet) Row(Modifier.padding(horizontal=7.dp), verticalAlignment=Alignment.CenterVertically,
+                                    horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                                    AtmosphereMark(page, name, Modifier.size(19.dp))
+                                    Text(value, color=ink, fontSize=uiSp(13), maxLines=1, overflow=TextOverflow.Ellipsis)
+                                } else {
+                                    AtmosphereMark(page, name, Modifier.size(18.dp))
+                                    Text(value, Modifier.padding(horizontal=4.dp), color=ink, fontSize=uiSp(13),
+                                        maxLines=1, overflow=TextOverflow.Ellipsis)
+                                }
+                            } else {
+                                Glyph(toolIcons.getOrNull(toolIndex) ?: if(name=="Camera") "camera" else if(name=="Video") "video" else if(name=="Pages") "book-open" else if(name=="Lasso") "layers" else "leaf", size = 18)
+                                if(!tablet) Text(wording(name, koreanTools.getOrNull(toolIndex) ?: when(name) {"Camera"->"카메라";"Video"->"비디오";"Pages"->"페이지";"Lasso"->"올가미";else->"스티커"}), fontSize = uiSp(13), maxLines = 1)
+                            }
                         }
                         DropdownMenu(
-                            panel == name,
+                            panel == name && name != "Mood" && name != "Weather",
                             { panel = "" },
-                            containerColor = notebookBackground,
+                            containerColor = ivory,
                             modifier = Modifier.widthIn(max = 320.dp),
                         ) {
                             when (name) {
@@ -644,84 +770,6 @@ internal fun DiaryEditor(
                                             Text(wording("Clear page handwriting", "필기 전체 지우기"))
                                         }
                                     }
-                                "Mood",
-                                "Weather" -> {
-                                    val mood = name == "Mood"
-                                    val values =
-                                        if (mood) moods else weatherIllustrations.map { it.code }
-                                    val symbols = listOf("😊", "🙂", "😕", "😔", "😢")
-                                    Column(Modifier.width(236.dp).padding(8.dp)) {
-                                        if(!tablet) Text(wording(name, koreanTools[i]), fontSize = uiSp(17))
-                                        FlowRow(
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            values.forEachIndexed { n, v ->
-                                                Column(
-                                                    Modifier.width(69.dp)
-                                                        .clip(round)
-                                                        .background(
-                                                            if (
-                                                                v ==
-                                                                    if (mood) page.mood
-                                                                    else page.weather
-                                                            )
-                                                                pale
-                                                            else ivory
-                                                        )
-                                                        .clickable {
-                                                            session.update(
-                                                                if (mood) page.copy(mood = v)
-                                                                else page.copy(weather = v)
-                                                            )
-                                                            panel = ""
-                                                        }
-                                                        .padding(vertical = 5.dp),
-                                                    horizontalAlignment =
-                                                        Alignment.CenterHorizontally,
-                                                ) {
-                                                    if (mood) Text(symbols[n], fontSize = 21.sp)
-                                                    else
-                                                        Image(
-                                                            androidx.compose.ui.res.painterResource(
-                                                                weatherFor(v).icon
-                                                            ),
-                                                            null,
-                                                            Modifier.size(28.dp),
-                                                        )
-                                                    Text(
-                                                        wording(
-                                                            v,
-                                                            if (mood)
-                                                                listOf(
-                                                                    "기쁨",
-                                                                    "편안",
-                                                                    "불안",
-                                                                    "울적",
-                                                                    "슬픔",
-                                                                )[n]
-                                                            else weatherFor(v).korean,
-                                                        ),
-                                                        Modifier.semantics {
-                                                            contentDescription = v
-                                                        },
-                                                        fontSize = uiSp(12),
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        TextButton(
-                                            onClick = {
-                                                session.update(
-                                                    if (mood) page.copy(mood = "")
-                                                    else page.copy(weather = "")
-                                                )
-                                                panel = ""
-                                            }
-                                        ) {
-                                            Text("Clear")
-                                        }
-                                    }
-                                }
                                 "Place" ->
                                     Column(Modifier.width(264.dp).padding(10.dp)) {
                                         fun attach(place: DiaryLocation) {
@@ -770,6 +818,14 @@ internal fun DiaryEditor(
                                         }
                                     }
                                 "Photo" -> {
+                                    Column(Modifier.padding(horizontal = 12.dp)) {
+                                        Note(if (selected.isEmpty()) wording("New attachment", "새 첨부 파일")
+                                            else wording("Selected attachment", "선택한 첨부 파일"))
+                                        val position = art.prints[selected]
+                                        PrintFrameChoice(position?.frameStyle ?: importFrame) { style ->
+                                            if (position == null) importFrame = style else session.setPrintFrame(selected, style)
+                                        }
+                                    }
                                     DropdownMenuItem(
                                         text = { Text("Add photo or video") },
                                         onClick = {
@@ -872,6 +928,10 @@ internal fun DiaryEditor(
             textPages = written
         }
     }
+    val autoWeather = prefs["autoWeather"] == "true"
+    val weather = weatherActions(session, autoWeather)
+    if (panel == "Mood" || panel == "Weather")
+        AtmosphereDialog(session, panel, autoWeather, weather.enable, weather.lookup) { panel = "" }
     if(decorate) PageDecorationPanel(session) { decorate=false }
     if (menu) {
         AlertDialog(
@@ -899,11 +959,17 @@ internal fun DiaryEditor(
             confirmButton = {
                 TextButton(onClick = {
                     confirmExit = null
-                    session.leave(false, destination)
+                    session.leave(false, destination = destination)
                 }) { Text(wording("Discard", "버리기")) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmExit = null }) { Text(wording("Keep editing", "계속 편집")) }
+                Row {
+                    if (page.draft) TextButton(onClick = {
+                        confirmExit = null
+                        session.leave(false, keepDraft = true, destination = destination)
+                    }) { Text(wording("Keep draft", "초안 보관")) }
+                    TextButton(onClick = { confirmExit = null }) { Text(wording("Keep editing", "계속 편집")) }
+                }
             },
         )
     }

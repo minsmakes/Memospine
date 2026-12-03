@@ -10,8 +10,8 @@ android {
         applicationId = "app.pageheld"
         minSdk = 28
         targetSdk = 36
-        versionCode = 21
-        versionName = "2.2"
+        versionCode = 22
+        versionName = "2.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     flavorDimensions += "edition"
@@ -26,6 +26,10 @@ android {
     }
 }
 dependencies {
+    implementation("androidx.ink:ink-authoring:1.0.0")
+    implementation("androidx.ink:ink-rendering:1.0.0")
+    implementation("androidx.ink:ink-strokes:1.0.0")
+    implementation("androidx.ink:ink-brush:1.0.0")
     implementation("com.google.crypto.tink:tink-android:1.18.0")
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.compose.material3:material3:1.4.0")

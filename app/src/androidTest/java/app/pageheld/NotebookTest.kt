@@ -32,9 +32,12 @@ class NotebookTest {
                     paper = "Grid",
                     chapter = chapter.id,
                     media = original.name,
-                    weather = "Rainy",
+                    weather = "Rainy", temperatureC = -2.5, weatherStation = "Berlin",
+                    weatherSource = "manual", weatherObserved = 111L, mood = "Peaceful",
+                    otherEmotions = """["Tired","At home"]""", entryZone = "Europe/Berlin",
+                    modifiedAt = 123L, hideAtmosphere = true,
                     draft = true,
-                    notebookLayout = DiaryLayout(sheet=2, lines=listOf(InkLine(2,12,.01f,listOf(NibPoint(.1f,.2f,.6f)))), prints=mapOf(original.name to PrintPosition(1,.3f,.4f,.7f))).encode(),
+                    notebookLayout = DiaryLayout(sheet=2, lines=listOf(InkLine(2,12,.01f,listOf(NibPoint(.1f,.2f,.6f)))), prints=mapOf(original.name to PrintPosition(1,.3f,.4f,.7f,NO_FRAME))).encode(),
                     mediaPositions = mapOf(original.name to position).encodeMediaPositions(),
                 )
             book.dao.save(chapter)

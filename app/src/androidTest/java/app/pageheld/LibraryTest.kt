@@ -160,7 +160,7 @@ class LibraryTest {
         }
         val db =
             Room.databaseBuilder(ctx, NotebookDb::class.java, name)
-                .addMigrations(libraryMigration)
+                .addMigrations(libraryMigration, atmosphereMigration)
                 .build()
         try {
             val owner = db.library().books().first().single()

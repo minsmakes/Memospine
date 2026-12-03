@@ -43,7 +43,8 @@ private fun Offset.dot(p: Offset) = x * p.x + y * p.y
 private fun Offset.cross(p: Offset) = x * p.y - y * p.x
 
 private fun NibPoint.interpolate(b: NibPoint, t: Float) =
-    NibPoint(x + (b.x - x) * t, y + (b.y - y) * t, pressure + (b.pressure - pressure) * t)
+    NibPoint(x + (b.x - x) * t, y + (b.y - y) * t, pressure + (b.pressure - pressure) * t,
+        elapsedMs + ((b.elapsedMs - elapsedMs) * t).roundToInt())
 
 // Intersect a stroke segment with the capsule swept out between two eraser samples.
 // The capsule is convex, so its intersection is one continuous parameter interval.
@@ -263,7 +264,7 @@ internal fun transformInk(
     return lines.map { line ->
         line.copy(
             width = line.width * k,
-            points = line.points.map { frame.point(Offset(x, y) + rotate(it) * k, it.pressure) },
+            points = line.points.map { frame.point(Offset(x, y) + rotate(it) * k, it.pressure).copy(elapsedMs = it.elapsedMs) },
         )
     }
 }

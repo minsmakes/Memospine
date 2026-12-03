@@ -29,8 +29,8 @@ fun EntryRow(p: Page, book: Notebook, open: (Page) -> Unit, menu: Boolean = fals
         if (file != null) Thumbnail(File(mediaDir(book), file), thumb)
         else
             Column(Modifier.width(52.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Imprint(stamp(p.created, "MMM"))
-                Title(stamp(p.created, "d"), 25)
+                Imprint(p.entryStamp("MMM"))
+                Title(p.entryStamp("d"), 25)
             }
         Spacer(Modifier.width(15.dp))
         Column(Modifier.weight(1f)) {
@@ -42,7 +42,8 @@ fun EntryRow(p: Page, book: Notebook, open: (Page) -> Unit, menu: Boolean = fals
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Note(stamp(p.created, "yMMMd"))
+            Note(p.entryStamp("yMMMd"))
+            AtmosphereLine(p)
             Spacer(Modifier.height(3.dp))
             Text(
                 p.body.ifBlank { p.template },
@@ -137,7 +138,7 @@ fun Journal(
                     )
                 }
             found
-                .groupBy { stamp(it.created, "yMMMM") }
+                .groupBy { it.entryStamp("yMMMM") }
                 .forEach { (month, entries) ->
                     item { Box(Modifier.padding(vertical = 12.dp)) { Title(month, 19) } }
                     items(entries, key = { it.id }) {

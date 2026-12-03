@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -49,8 +51,13 @@ internal fun Page.withMediaPosition(name: String, position: MediaPosition?): Str
 internal fun MediaMount(
     modifier: Modifier,
     taped: Boolean = false,
+    frameStyle: String = PAPER_FRAME,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    if (frameStyle == NO_FRAME) {
+        Box(modifier, content = content)
+        return
+    }
     val corners = RoundedCornerShape(3.dp)
     Box(
         modifier.shadow(if (taped) 2.dp else 1.dp, corners)
@@ -211,6 +218,17 @@ internal fun PageMediaSurface(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun PrintFrameChoice(style: String, select: (String) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(NO_FRAME, PAPER_FRAME).forEach { option ->
+            FilterChip(selected = style == option, onClick = { select(option) },
+                label = { Text(if (option == NO_FRAME) wording("No frame", "프레임 없음")
+                    else wording("Paper frame", "종이 프레임")) })
         }
     }
 }

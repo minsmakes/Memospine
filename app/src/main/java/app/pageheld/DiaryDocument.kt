@@ -6,7 +6,7 @@ import java.nio.ByteOrder
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal data class NibPoint(val x: Float, val y: Float, val pressure: Float)
+internal data class NibPoint(val x: Float, val y: Float, val pressure: Float, val elapsedMs: Int = 0)
 
 internal data class InkLine(
     val sheet: Int,
@@ -18,13 +18,16 @@ internal data class InkLine(
 
 // Three IEEE floats per sample keep the exact captured geometry without expanding
 // each coordinate into a decimal Double inside Room's single-entry record.
-private fun packPoints(points: List<NibPoint>): String {
-    val buffer = ByteBuffer.allocate(points.size * 12).order(ByteOrder.LITTLE_ENDIAN)
-    for (p in points) buffer.putFloat(p.x).putFloat(p.y).putFloat(p.pressure)
+private fun packPoints(points: List<NibPoint>, timed: Boolean): String {
+    val buffer = ByteBuffer.allocate(points.size * (if (timed) 16 else 12)).order(ByteOrder.LITTLE_ENDIAN)
+    for (p in points) {
+        buffer.putFloat(p.x).putFloat(p.y).putFloat(p.pressure)
+        if (timed) buffer.putInt(p.elapsedMs)
+    }
     return Base64.encodeToString(buffer.array(), Base64.NO_WRAP)
 }
 
-private fun unpackPoints(value: Any): List<NibPoint> {
+private fun unpackPoints(value: Any, timed: Boolean): List<NibPoint> {
     if (value is JSONArray)
         return List(value.length() / 3) { i ->
             NibPoint(
@@ -34,16 +37,21 @@ private fun unpackPoints(value: Any): List<NibPoint> {
             )
         }
     val bytes = Base64.decode(value as String, Base64.DEFAULT)
-    require(bytes.size % 12 == 0) { "Incomplete ink sample" }
+    val stride = if (timed) 16 else 12
+    require(bytes.size % stride == 0) { "Incomplete ink sample" }
     val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-    return List(bytes.size / 12) { NibPoint(buffer.float, buffer.float, buffer.float) }
+    return List(bytes.size / stride) { NibPoint(buffer.float, buffer.float, buffer.float, if (timed) buffer.int else 0) }
 }
+
+internal const val PAPER_FRAME = "paper"
+internal const val NO_FRAME = "none"
 
 internal data class PrintPosition(
     val sheet: Int,
     val x: Float = .15f,
     val y: Float = .14f,
     val width: Float = .64f,
+    val frameStyle: String = PAPER_FRAME,
 )
 
 // Page.body owns the text. Automatic breaks are derived from text layout; form feeds mark explicit
@@ -74,16 +82,18 @@ internal data class DiaryLayout(
                     .put(line.sheet)
                     .put(line.color)
                     .put(line.width)
-                    .put(packPoints(line.points))
+                    .put(packPoints(line.points, line.isModeled()))
                     .put(line.instrument)
             )
         }
         val photos = JSONObject()
         prints.forEach { (name, p) ->
-            photos.put(name, JSONArray().put(p.sheet).put(p.x).put(p.y).put(p.width))
+            photos.put(name, JSONArray().put(p.sheet).put(p.x).put(p.y).put(p.width).also {
+                if (p.frameStyle != PAPER_FRAME) it.put(p.frameStyle)
+            })
         }
         return JSONObject()
-            .put("version", if(decorations.isEmpty()) 2 else 3)
+            .put("version", if (lines.any { it.isModeled() } || prints.values.any { it.frameStyle != PAPER_FRAME }) 4 else if (decorations.isEmpty()) 2 else 3)
             .put("decorations",JSONObject().also { d -> decorations.forEach { (id,layers) -> d.put(id,JSONArray(layers.map { it.encode() })) } })
             .put("sheets", JSONArray(sheetIds))
             .put("resizeHintSeen", resizeHintSeen)
@@ -123,7 +133,7 @@ internal data class DiaryLayout(
                 )
             }
             val json = JSONObject(page.notebookLayout)
-            require(json.getInt("version") in 1..3) { "Unsupported diary layout" }
+            require(json.getInt("version") in 1..4) { "Unsupported diary layout" }
             val ink = json.getJSONArray("ink")
             val lines =
                 List(ink.length()) { i ->
@@ -132,7 +142,7 @@ internal data class DiaryLayout(
                         a.getInt(0),
                         a.getInt(1),
                         a.getDouble(2).toFloat(),
-                        unpackPoints(a.get(3)),
+                        unpackPoints(a.get(3), a.optInt(4, -1) in INK_BALLPOINT..UNPRESSURED_BALLPOINT),
                         a.optInt(4, -1),
                     )
                 }
@@ -152,6 +162,7 @@ internal data class DiaryLayout(
                             p.getDouble(1).toFloat(),
                             p.getDouble(2).toFloat(),
                             p.getDouble(3).toFloat(),
+                            p.optString(4, PAPER_FRAME),
                         )
                     }
                     .toMutableMap()

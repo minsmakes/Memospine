@@ -28,7 +28,7 @@ internal fun PointerEvent.cancelled(
     val up =
         native?.actionMasked == MotionEvent.ACTION_UP ||
             native?.actionMasked == MotionEvent.ACTION_POINTER_UP
-    if (up && native != null && native.flags and MotionEvent.FLAG_CANCELED != 0) {
+    if (up && native.flags and MotionEvent.FLAG_CANCELED != 0) {
         val tool = native.getToolType(native.actionIndex)
         val pen = tool == MotionEvent.TOOL_TYPE_STYLUS || tool == MotionEvent.TOOL_TYPE_ERASER
         return owner == null || owner.type.isPen() == pen
@@ -61,6 +61,7 @@ private suspend fun PointerInputScope.trackInkContacts(
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun InkSurface(sheet: Int, session: WritingSession, interactive: Boolean, zoom: Float) {
+    val host = androidx.compose.ui.platform.LocalView.current
     val accent = sage
     val art = session.layout
     val enabled = interactive && art.mode in listOf("Pen", "Eraser", "Lasso")
@@ -77,13 +78,18 @@ internal fun InkSurface(sheet: Int, session: WritingSession, interactive: Boolea
         }
     var preview by remember { mutableStateOf<List<InkLine>?>(null) }
     var activeShape by remember { mutableStateOf<InkShape?>(null) }
+    var prediction by remember { mutableStateOf<NibPoint?>(null) }
     var tick by remember { mutableIntStateOf(0) }
+    var hover by remember(sheet, art.mode, enabled) { mutableStateOf<Offset?>(null) }
     var eraser by remember { mutableStateOf<Offset?>(null) }
     val trace = remember { mutableListOf<Offset>() }
     var chosen by remember(sheet, art.mode) { mutableStateOf<List<InkLine>>(emptyList()) }
     val selection = chosen.filter { item -> art.lines.any { it === item } }
     val selectedBounds = remember(selection, frame) { bounds(selection, frame) }
     val cache = remember(frame) { IdentityHashMap<InkLine, InkShape>() }
+    val front = remember(frame) { LiveBallpoint(frame, cache) }
+    val fastSurface = enabled && art.mode == "Pen" && art.nib == 0 && zoom == 1f &&
+        host.isHardwareAccelerated && android.os.Build.VERSION.SDK_INT >= 33
     var eraserRadius by remember { mutableFloatStateOf(0f) }
     val updatedZoom by rememberUpdatedState(zoom)
     fun changeSelection(replacement: List<InkLine>, duplicate: Boolean = false) {
@@ -103,20 +109,43 @@ internal fun InkSurface(sheet: Int, session: WritingSession, interactive: Boolea
     }
     Box(Modifier.fillMaxSize().onSizeChanged { dimensions = it }) {
         // Hardware-cache the committed layer; pen movement invalidates only the live overlay.
-        Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+            front.revision
             val keep = java.util.Collections.newSetFromMap(IdentityHashMap<InkLine, Boolean>())
             for (line in preview ?: art.lines) if (line.sheet == sheet) {
                 keep.add(line)
-                cache.getOrPut(line) { InkShape(line, frame) }.draw(drawContext.canvas.nativeCanvas)
+                if (front.owns(line)) continue
+                cache.getOrPut(line) { InkShape(line, frame) }.draw(drawContext.canvas.nativeCanvas, zoom = updatedZoom)
             }
             cache.keys.retainAll(keep)
         }
+        if (fastSurface) key(front) {
+            androidx.compose.ui.viewinterop.AndroidView(
+                factory = { context -> androidx.ink.authoring.InProgressStrokesView(context).also(front::attach) },
+                modifier = Modifier.fillMaxSize(),
+                onRelease = { front.detach() },
+                update = {},
+            )
+        }
         Canvas(
             Modifier.fillMaxSize()
+                .then(if (!enabled) Modifier else Modifier.pointerInput(sheet, art.mode) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Final)
+                            val tip = event.changes.firstOrNull { it.type.isPen() }
+                            val action = session.rawInput?.actionMasked
+                            hover = tip?.position?.takeIf {
+                                !tip.pressed && event.type != PointerEventType.Exit &&
+                                    (action == MotionEvent.ACTION_HOVER_MOVE || action == MotionEvent.ACTION_HOVER_ENTER)
+                            }
+                        }
+                    }
+                })
                 .then(
                     if (!enabled) Modifier
                     else
-                        Modifier.pointerInput(sheet, art.mode, frame, session.fingerInk) {
+                        Modifier.pointerInput(sheet, art.mode, frame, session.fingerInk, fastSurface) {
                             trackInkContacts { first ->
                                 var event = first
                                 val mode = session.layout.mode
@@ -154,10 +183,18 @@ internal fun InkSurface(sheet: Int, session: WritingSession, interactive: Boolea
                                             ?.contains(down.position) == true
                                 val origin = down.position
                                 var moved = selectionNow
+                                val hasPressure = session.rawInput?.let { it.device?.getMotionRange(MotionEvent.AXIS_PRESSURE, it.source) != null } == true
+                                val started = down.uptimeMillis
+                                val predictor = if (android.os.Build.VERSION.SDK_INT >= 34 && stylus && mode == "Pen" && pen.nib == 0)
+                                    android.view.MotionPredictor(host.context) else null
+                                var orientation: Float? = null
                                 var finished = false
                                 fun closeStroke() {
                                     stroke?.let {
-                                        working = working + it.copy(points = points.toList())
+                                        val confirmed = it.copy(points = points)
+                                        if (confirmed.isModeled() && fastSurface) front.finish(confirmed)
+                                        activeShape?.let { shape -> cache[confirmed] = shape }
+                                        working = working + confirmed
                                     }
                                     activeShape = null
                                     stroke = null
@@ -189,6 +226,8 @@ internal fun InkSurface(sheet: Int, session: WritingSession, interactive: Boolea
                                                 record = working != original,
                                             )
                                     }
+                                    if (!commit) front.cancel()
+                                    prediction = null
                                     trace.clear()
                                     preview = null
                                     activeShape = null
@@ -255,24 +294,27 @@ internal fun InkSurface(sheet: Int, session: WritingSession, interactive: Boolea
                                         val delta = location - (last ?: location)
                                         if (delta != Offset.Zero || points.isEmpty()) {
                                             val direction = atan2(delta.y, delta.x)
-                                            appendSample(
+                                            val modeled = stylus && pen.nib == 0
+                                            if (modeled) {
+                                                val weight = (.8f + .2f * (1f - pen.sensitivity + force * pen.sensitivity)).coerceIn(0f, 1f)
+                                                points.add(frame.point(location, weight).copy(elapsedMs = (time - started).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()))
+                                            } else appendSample(
                                                 points,
                                                 frame,
                                                 frame.point(
                                                     location,
-                                                    pen.weight(force, tilt, direction),
+                                                    pen.weight(force, tilt, direction, orientation),
                                                 ),
                                                 density,
                                             )
                                             if (stroke == null) {
-                                                stroke = pen.line(sheet, density, frame, points)
-                                                activeShape = InkShape(stroke!!, frame)
+                                                stroke = pen.line(sheet, density, frame, points).let { if (modeled) it.copy(instrument = if (hasPressure) INK_BALLPOINT else UNPRESSURED_BALLPOINT) else it }
+                                                if (!modeled || !fastSurface || front.view == null) activeShape = InkShape(stroke!!, frame)
                                             }
                                         }
                                     }
                                     last = location
                                     previousErase = erase
-                                    tick++
                                 }
                                 try {
                                     while (!finished) {
@@ -323,6 +365,7 @@ internal fun InkSurface(sheet: Int, session: WritingSession, interactive: Boolea
                                                             MotionEvent.BUTTON_STYLUS_PRIMARY) != 0
                                         val tilt =
                                             native?.getAxisValue(MotionEvent.AXIS_TILT, ni) ?: 0f
+                                        val hasOrientation = stylus && native?.device?.getMotionRange(MotionEvent.AXIS_ORIENTATION, native.source) != null
                                         var j = 0
                                         for (h in p.historical) {
                                             // Compose may omit stationary historical positions.
@@ -331,6 +374,8 @@ internal fun InkSurface(sheet: Int, session: WritingSession, interactive: Boolea
                                             val hasHistory =
                                                 native != null && j < native.historySize &&
                                                     native.getHistoricalEventTime(j) == h.uptimeMillis
+                                            orientation = if (hasOrientation && hasHistory) native!!.getHistoricalOrientation(ni, j)
+                                                else if (hasOrientation) native!!.getOrientation(ni) else null
                                             sample(
                                                 h.position,
                                                 if (hasHistory && stylus)
@@ -347,6 +392,7 @@ internal fun InkSurface(sheet: Int, session: WritingSession, interactive: Boolea
                                                 h.uptimeMillis,
                                             )
                                         }
+                                        orientation = if (hasOrientation) native!!.getOrientation(ni) else null
                                         if (p.pressed || p.position != last)
                                             sample(
                                                 p.position,
@@ -355,6 +401,26 @@ internal fun InkSurface(sheet: Int, session: WritingSession, interactive: Boolea
                                                 erase,
                                                 p.uptimeMillis,
                                             )
+                                        prediction = null
+                                        if (android.os.Build.VERSION.SDK_INT >= 34 && predictor != null && native != null &&
+                                            native.pointerCount == 1 && predictor.isPredictionAvailable(native.deviceId, native.source)) {
+                                            predictor.record(native)
+                                            if (p.pressed && !erase && updatedZoom == 1f && native.actionMasked == MotionEvent.ACTION_MOVE) {
+                                                val ahead = predictor.predict(System.nanoTime() + 8_000_000L)
+                                                if (ahead != null) {
+                                                    try {
+                                                        val delta = Offset(ahead.x - native.x, ahead.y - native.y)
+                                                        val tip = points.lastOrNull()
+                                                        if (tip != null && delta.isFinite && delta.getDistance() <= 24f * density && ahead.eventTime > p.uptimeMillis)
+                                                            prediction = frame.point(p.position + delta, tip.pressure).copy(elapsedMs = (ahead.eventTime - started).toInt())
+                                                    } finally { ahead.recycle() }
+                                                }
+                                            }
+                                        }
+                                        val currentStroke = stroke
+                                        if (fastSurface && currentStroke != null && currentStroke.isModeled() && activeShape == null)
+                                            front.render(currentStroke, prediction)
+                                        else tick++
                                         p.consume()
                                         if (!p.pressed) {
                                             finish(true)
@@ -371,7 +437,11 @@ internal fun InkSurface(sheet: Int, session: WritingSession, interactive: Boolea
                 .semantics { if (enabled) contentDescription = "Ink page ${sheet+1}" }
         ) {
             tick
-            activeShape?.draw(drawContext.canvas.nativeCanvas)
+            activeShape?.draw(drawContext.canvas.nativeCanvas, live = true, prediction = prediction, zoom = updatedZoom)
+            hover?.let { tip ->
+                val r = if (art.mode == "Eraser") art.eraserSize * density / 2f else maxOf(2.dp.toPx(), art.thickness * density / 2f)
+                drawCircle(accent.copy(alpha=.65f), r / updatedZoom, tip, style=Stroke(1.dp.toPx() / updatedZoom))
+            }
             eraser?.let {
                 drawCircle(
                     ink.copy(alpha = .48f),

@@ -58,7 +58,22 @@ data class Page(
     @ColumnInfo(defaultValue = "''") val notebookLayout: String = "",
     @ColumnInfo(defaultValue = "0") val draft: Boolean = false,
     @ColumnInfo(defaultValue = "'legacy'") val bookId: String = LEGACY_BOOK,
+    val temperatureC: Double? = null,
+    val weatherStation: String? = null,
+    val weatherObserved: Long? = null,
+    val weatherSource: String? = null,
+    @ColumnInfo(defaultValue = "'[]'") val otherEmotions: String = "[]",
+    @ColumnInfo(defaultValue = "0") val hideAtmosphere: Boolean = false,
+    val entryZone: String? = null,
+    val entryTimestamp: Long? = null,
+    val modifiedAt: Long? = null,
 )
+
+internal fun Page.entryMillis() = entryTimestamp ?: created
+internal fun Page.entryDate() = Instant.ofEpochMilli(entryMillis()).atZone(
+    entryZone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneId.systemDefault())
+internal fun Page.entryStamp(skeleton: String, locale: java.util.Locale = java.util.Locale.getDefault()): String =
+    entryDate().format(DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton), locale))
 
 fun Page.heading() =
     title.ifBlank {
@@ -122,7 +137,7 @@ val locationMigration =
 
 @Dao
 interface JournalDao {
-    @Query("SELECT * FROM Page ORDER BY created DESC") fun pages(): Flow<List<Page>>
+    @Query("SELECT * FROM Page ORDER BY COALESCE(entryTimestamp,created) DESC") fun pages(): Flow<List<Page>>
 
     @Query("SELECT * FROM Page WHERE id=:id") suspend fun page(id: String): Page?
 
@@ -209,9 +224,19 @@ internal val documentMigration = object : androidx.room.migration.Migration(4, 5
     }
 }
 
+internal val atmosphereMigration = object : androidx.room.migration.Migration(6, 7) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        for (column in listOf("temperatureC REAL", "weatherStation TEXT", "weatherObserved INTEGER",
+            "weatherSource TEXT", "otherEmotions TEXT NOT NULL DEFAULT '[]'",
+            "hideAtmosphere INTEGER NOT NULL DEFAULT 0", "entryZone TEXT", "entryTimestamp INTEGER", "modifiedAt INTEGER")) {
+            db.execSQL("ALTER TABLE Page ADD COLUMN $column")
+        }
+    }
+}
+
 @Database(
     entities = [Page::class, Chapter::class, DiaryLocation::class, LibraryBook::class],
-    version = 6,
+    version = 7,
     exportSchema = false,
 )
 abstract class NotebookDb : RoomDatabase() {
@@ -227,7 +252,7 @@ internal constructor(
     val db: NotebookDb =
         Room.databaseBuilder(context, NotebookDb::class.java, "pageheld.db")
             .addCallback(libraryIntegrity)
-            .addMigrations(locationMigration, mediaPlacementMigration, weatherMigration, documentMigration, libraryMigration)
+            .addMigrations(locationMigration, mediaPlacementMigration, weatherMigration, documentMigration, libraryMigration, atmosphereMigration)
             .build(),
 ) {
     val dao = db.journal()

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.*
 import androidx.core.content.ContextCompat
 import java.io.File
 import java.time.*
+import androidx.room.withTransaction
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -140,6 +141,7 @@ internal fun DiaryHome(
                         id = entry,
                         bookId = ownerId,
                         created = entryTime,
+                        entryZone = java.time.ZoneId.systemDefault().id,
                         draft = true,
                         template = newTemplate,
                         chapter = chapter.takeIf { id -> chapters.any { it.id == id } },
@@ -147,20 +149,32 @@ internal fun DiaryHome(
             key(entry) {
                 // Load the latest saved entry before opening an editing session.
                 val entryId=entry
-                val restored by produceState<Page?>(null,entryId) {
-                    val result=kotlinx.coroutines.CompletableDeferred<Page?>()
+                val restored by produceState<Triple<Page, List<DiaryLocation>, Boolean>?>(null,entryId) {
+                    val result=kotlinx.coroutines.CompletableDeferred<Triple<Page, List<DiaryLocation>, Boolean>>()
                     book.queue {
-                        try { result.complete(book.dao.page(entryId)?.takeIf { it.bookId == ownerId }) }
-                        catch(e: Exception) { result.complete(seed);book.errors.emit("Couldn’t reload the entry. Showing the current copy.") }
+                        try {
+                            result.complete(book.db.withTransaction {
+                                val saved = book.dao.page(entryId)
+                                require(saved == null || saved.bookId == ownerId)
+                                Triple(saved ?: seed, book.dao.locationsFor(entryId), saved == null)
+                            })
+                        } catch(e: Exception) {
+                            result.completeExceptionally(e)
+                            book.errors.emit("Couldn’t load the entry. Please reopen it.")
+                        }
                     }
-                    value=result.await() ?: seed
+                    value = try { result.await() } catch (e: Exception) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        entry = ""
+                        null
+                    }
                 }
                 val ready=restored
                 if(ready!=null) DiaryEditor(
-                    ready,
+                    ready.first,
                     book,
                     chapters,
-                    places,
+                    ready.second,
                     prefs,
                     motion,
                     attachment,
@@ -169,6 +183,7 @@ internal fun DiaryHome(
                         attachment = ""
                         navigate(it)
                     },
+                    newEntry = ready.third,
                     close = { saved ->
                         entry = ""
                         attachment = ""
@@ -204,11 +219,11 @@ internal fun DiaryHome(
                         {
                             val current =
                                 pages.firstOrNull {
-                                    date(it.created).toLocalDate() == day &&
+                                    it.entryDate().toLocalDate() == day &&
                                         it.template == "Daily Diary"
                                 }
                                     ?: pages.firstOrNull {
-                                        date(it.created).toLocalDate() == day &&
+                                        it.entryDate().toLocalDate() == day &&
                                             it.template == "Free Writing"
                                     }
                             chapter = ""
@@ -339,10 +354,10 @@ internal fun DiaryHome(
     }
 }
 
-private fun monthKey(p: Page) = "month:" + YearMonth.from(date(p.created))
+private fun monthKey(p: Page) = "month:" + YearMonth.from(p.entryDate())
 
 private fun monthTitle(pages: List<Page>, key: String) =
-    pages.firstOrNull { monthKey(it) == key }?.let { stamp(it.created, "yMMMM") } ?: "My chapters"
+    pages.firstOrNull { monthKey(it) == key }?.let { it.entryStamp("yMMMM") } ?: "My chapters"
 
 @Composable
 internal fun NavigationHeader(section: String, select: (String) -> Unit) {
@@ -419,14 +434,12 @@ private fun RecentRow(book: Notebook, p: Page, click: () -> Unit) {
             Box(thumb.background(pale), contentAlignment = Alignment.Center) {
                 Botanical(Modifier.size(23.dp))
             }
-        Text(
-            p.heading(),
-            Modifier.weight(1f).padding(horizontal = 12.dp),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            fontSize = uiSp(19),
-        )
-        Note(displayStamp(p.created, "MMMdEEE"))
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(p.heading(), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = uiSp(19))
+            AtmosphereLine(p)
+        }
+        if (p.draft) Note(wording("Draft", "초안"))
+        Note(p.entryStamp("MMMdEEE", LocalConfiguration.current.locales[0]))
         Glyph("chevron-right", size = 17)
     }
     HorizontalDivider(color = edge, thickness = .6.dp)
@@ -537,7 +550,7 @@ private fun TodaySheet(
             }
             pages
                 .firstOrNull {
-                    date(it.created).let { d ->
+                    it.entryDate().let { d ->
                         d.year < day.year && d.month == day.month && d.dayOfMonth == day.dayOfMonth
                     }
                 }
@@ -703,12 +716,13 @@ private fun ChapterIndex(
                         Modifier.align(Alignment.Center),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        val photo =
-                            pages.firstNotNullOfOrNull { p ->
-                                p.files().firstOrNull { it.endsWith(".photo") }
-                            }
+                        val featured = remember(pages) { pages.firstNotNullOfOrNull { p ->
+                            p.files().firstOrNull { it.endsWith(".photo") }?.let { name -> name to
+                                (DiaryLayout.read(p).prints[name]?.frameStyle ?: PAPER_FRAME) }
+                        } }
+                        val photo = featured?.first
                         Box(Modifier.size(printSize)) {
-                            MediaMount(Modifier.fillMaxSize().rotate(5f), taped = true) {
+                            MediaMount(Modifier.fillMaxSize().rotate(5f), taped = true, frameStyle = featured?.second ?: PAPER_FRAME) {
                                 if (photo != null)
                                     Thumbnail(File(mediaDir(book), photo), Modifier.fillMaxSize())
                                 else

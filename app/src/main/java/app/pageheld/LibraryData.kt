@@ -75,7 +75,7 @@ internal val libraryIntegrity =
 interface LibraryDao {
     @Query("SELECT * FROM LibraryBook ORDER BY position, id") fun books(): Flow<List<LibraryBook>>
 
-    @Query("SELECT * FROM Page WHERE bookId=:owner ORDER BY created DESC")
+    @Query("SELECT * FROM Page WHERE bookId=:owner ORDER BY COALESCE(entryTimestamp,created) DESC")
     fun pages(owner: String): Flow<List<Page>>
 
     @Query("SELECT * FROM Chapter WHERE bookId=:owner ORDER BY position,id")
@@ -100,6 +100,9 @@ interface LibraryDao {
         back: String,
         now: Long = System.currentTimeMillis(),
     )
+
+    @Query("UPDATE LibraryBook SET modified=MAX(modified,:time) WHERE id=:id")
+    suspend fun entryChanged(id: String, time: Long)
 
     @Query("UPDATE LibraryBook SET readingPage=:pageId WHERE id=:id")
     suspend fun rememberPage(id: String, pageId: String)

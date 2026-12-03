@@ -210,7 +210,7 @@ fun You(book: Notebook, settings: Map<String, String>, showPlate: Boolean = true
             Panel {
                 Title("Mood journal", 20)
                 val checkIns =
-                    (settings.filterKeys { it.startsWith("mood.") } + entries.asReversed().filter { it.mood.isNotBlank() }.associate { "mood."+date(it.created).toLocalDate() to it.mood })
+                    (settings.filterKeys { it.startsWith("mood.") } + entries.asReversed().filter { !it.draft && !it.hideAtmosphere && it.mood.isNotBlank() }.associate { "mood."+it.entryDate().toLocalDate() to it.mood })
                         .toSortedMap(reverseOrder())
                         .entries
                         .take(7)

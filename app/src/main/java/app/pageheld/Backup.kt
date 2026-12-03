@@ -56,6 +56,15 @@ private fun Page.json(locations: List<DiaryLocation>) =
         .put("starred", starred)
         .put("mediaPositions", mediaPositions)
         .put("weather", weather)
+        .put("temperatureC", temperatureC)
+        .put("weatherStation", weatherStation)
+        .put("weatherObserved", weatherObserved)
+        .put("weatherSource", weatherSource)
+        .put("otherEmotions", JSONArray(otherEmotions))
+        .put("hideAtmosphere", hideAtmosphere)
+        .put("entryZone", entryZone)
+        .put("entryTimestamp", entryTimestamp)
+        .put("modifiedAt", modifiedAt)
         .put("notebookLayout", notebookLayout)
         .put("draft", draft)
         .put(
@@ -94,6 +103,15 @@ private fun JSONObject.page() =
         optString("notebookLayout"),
         optBoolean("draft"),
         optString("bookId", LEGACY_BOOK),
+        temperatureC = if (isNull("temperatureC")) null else getDouble("temperatureC"),
+        weatherStation = if (isNull("weatherStation")) null else getString("weatherStation"),
+        weatherObserved = if (isNull("weatherObserved")) null else getLong("weatherObserved"),
+        weatherSource = if (isNull("weatherSource")) null else getString("weatherSource"),
+        otherEmotions = optJSONArray("otherEmotions")?.toString() ?: "[]",
+        hideAtmosphere = optBoolean("hideAtmosphere"),
+        entryZone = if (isNull("entryZone")) null else getString("entryZone"),
+        entryTimestamp = if (isNull("entryTimestamp")) null else getLong("entryTimestamp"),
+        modifiedAt = if (isNull("modifiedAt")) null else getLong("modifiedAt"),
     )
 
 internal suspend fun backup(book: Notebook, uri: Uri, password: String) {
@@ -119,7 +137,7 @@ internal suspend fun backup(book: Notebook, uri: Uri, password: String) {
     val manifest =
         JSONObject()
             .put("fonts", JSONArray(fonts.map { it.name }))
-            .put("version", 2)
+            .put("version", 3)
             .put(
                 "books",
                 JSONArray(
@@ -251,7 +269,7 @@ internal suspend fun restore(book: Notebook, uri: Uri, password: String) {
         val manifest = File(staging, "journal.json")
         require(manifest.length() <= 32 * 1024 * 1024)
         val obj = JSONObject(manifest.readText())
-        require(if (legacy) !obj.has("version") else obj.getInt("version") == 2)
+        require(if (legacy) !obj.has("version") else obj.getInt("version") in 2..3)
         val expectedFonts = obj.optJSONArray("fonts")
         val fonts =
             List(expectedFonts?.length() ?: 0) { index -> expectedFonts!!.getString(index) }

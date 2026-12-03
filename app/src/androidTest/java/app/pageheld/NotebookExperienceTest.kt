@@ -258,7 +258,7 @@ class NotebookExperienceTest {
 
                 fun tapLabel(label: String) {
                     fun find(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
-                        if (node == null || node.text?.toString() == label) return node
+                        if (node == null || node.text?.toString() == label || node.contentDescription?.toString() == label) return node
                         return (0 until node.childCount).firstNotNullOfOrNull {
                             find(node.getChild(it))
                         }
@@ -292,6 +292,7 @@ class NotebookExperienceTest {
                 assertEquals(photo.name, runBlocking { book.dao.locationsFor(page.id).single().media })
                 tapLabel("Weather")
                 tapLabel("Rainy")
+                tapLabel("Done")
                 assertEquals("Rainy", editor.page.weather)
                 tapLabel("Weather")
                 tapLabel("Clear")

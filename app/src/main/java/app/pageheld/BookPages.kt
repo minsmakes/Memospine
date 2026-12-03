@@ -29,7 +29,7 @@ class JournalSearch {
                 (filter == "All" ||
                     filter == p.template ||
                     filter == "Diary" && p.template in listOf("Daily Diary", "Free Writing")) &&
-                (day.isEmpty() || date(p.created).toLocalDate().toString() == day) &&
+                (day.isEmpty() || p.entryDate().toLocalDate().toString() == day) &&
                 ((p.title + " " + p.body).contains(query, true) ||
                     locations.any { it.pageId == p.id && it.name.contains(query, true) })
         }
@@ -64,7 +64,7 @@ internal fun Reflection(
     val anniversary =
         remember(day, pages) {
             pages.firstOrNull {
-                val d = date(it.created).toLocalDate()
+                val d = it.entryDate().toLocalDate()
                 d.year < day.year && MonthDay.from(d) == MonthDay.from(day)
             }
         }
@@ -199,7 +199,7 @@ internal fun ReadingPage(
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Imprint(
-                    if (page == null) "First entry" else stamp(page.created, "yMMMMd"),
+                    if (page == null) "First entry" else page.entryStamp("yMMMMd"),
                     Modifier.weight(1f),
                 )
                 if (index != null) Action("list", "Journal index", click = index)
@@ -210,8 +210,7 @@ internal fun ReadingPage(
         if (page == null) item { TextButton(onClick = write) { Text("Write a page") } }
         else {
             item {
-                val details = listOf(page.mood, page.weather).filter(String::isNotBlank)
-                if (details.isNotEmpty()) Note(details.joinToString("  ·  "))
+                AtmosphereLine(page)
                 HorizontalDivider(Modifier.padding(top = 8.dp), color = edge)
             }
             // Paragraphs are separate lazy items so long entries can continue down the leaf.
@@ -274,7 +273,7 @@ internal fun Album(
                 Spacer(Modifier.height(10.dp))
                 Note(
                     listOf(
-                            stamp(page.created, "yMMMd"),
+                            page.entryStamp("yMMMd"),
                             locations.firstOrNull { it.pageId == page.id }?.label().orEmpty(),
                         )
                         .filter(String::isNotEmpty)

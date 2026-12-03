@@ -58,12 +58,12 @@ internal data class DiaryPen(
         )
     }
 
-    fun weight(pressure: Float, tilt: Float, direction: Float): Float {
+    fun weight(pressure: Float, tilt: Float, direction: Float, orientation: Float? = null): Float {
         val p = 1f + (pressure.coerceIn(0f, 1.5f) - 1f) * sensitivity
         val lean = sin(tilt.coerceIn(0f, (PI / 2).toFloat()))
         return when (nib) {
             0 -> .35f + .65f * p
-            1 -> (.45f + .8f * abs(sin(direction - .65f))) * (.25f + .95f * p)
+            1 -> (.45f + .8f * abs(sin(direction - (orientation ?: .65f)))) * (.25f + .95f * p)
             2 -> .16f + 1.4f * p * sqrt(p) + .2f * lean
             3 -> 1f
             else -> (.24f + .80f * p) * (1f + 1.8f * lean)
@@ -128,7 +128,8 @@ private val graphite =
         }
     }
 
-internal class InkShape(private val line: InkLine, private val frame: InkFrame) {
+internal class InkShape(private val line: InkLine, private val frame: InkFrame, completed: androidx.ink.strokes.Stroke? = null) {
+    private val modeled = if (line.isModeled()) ModeledBallpoint(line, frame, completed) else null
     private val path = Path()
     private val paint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -164,7 +165,11 @@ internal class InkShape(private val line: InkLine, private val frame: InkFrame) 
         }
     }
 
-    fun draw(canvas: Canvas) {
+    fun draw(canvas: Canvas, live: Boolean = false, prediction: NibPoint? = null, zoom: Float = 1f) {
+        if (modeled != null) {
+            modeled.draw(canvas, live, prediction, zoom)
+            return
+        }
         if (line.instrument >= 0) {
             extend()
             canvas.drawPath(path, paint)

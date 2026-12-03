@@ -147,7 +147,18 @@ fun Memories(
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var photos by rememberSaveable { mutableStateOf(false) }
     var filters by remember { mutableStateOf(false) }
-    val byId = remember(pages) { pages.associateBy { it.id } }
+    val finalPages = remember(pages) { pages.filterNot { it.draft } }
+    val byId = remember(finalPages) { finalPages.associateBy { it.id } }
+    var journal by rememberSaveable { mutableStateOf(locations.none { it.pageId in byId } && finalPages.any { it.hasVisibleAtmosphere() }) }
+    var emotion by rememberSaveable { mutableStateOf("") }
+    var weather by rememberSaveable { mutableStateOf("") }
+    val visible = remember(finalPages) { finalPages.filterNot { it.hideAtmosphere } }
+    val memories = remember(finalPages, q, emotion, weather, photos) {
+        finalPages.filter { it.heading().contains(q, true) &&
+            (emotion.isEmpty() || !it.hideAtmosphere && emotion in it.emotions()) &&
+            (weather.isEmpty() || !it.hideAtmosphere && it.weather == weather) &&
+            (!photos || it.files().isNotEmpty()) }
+    }
     val found =
         locations
             .filter { location ->
@@ -159,7 +170,7 @@ fun Memories(
                     ) &&
                     (!photos || location.media.isNotBlank())
             }
-            .sortedByDescending { byId[it.pageId]?.created }
+            .sortedByDescending { byId[it.pageId]?.entryMillis() }
     fun groupKey(location: DiaryLocation) =
         listOf(location.label(), location.lat, location.lon).joinToString("\u0000")
     val places = found.groupBy(::groupKey)
@@ -173,10 +184,14 @@ fun Memories(
             Box {
                 Action("sliders-horizontal", "Memory filters") { filters = true }
                 DropdownMenu(filters, { filters = false }) {
+                    DropdownMenuItem(text = { Text(wording("Journal moments", "일기의 순간들")) }, onClick = {
+                        journal = true; filters = false
+                    })
                     DropdownMenuItem(
-                        text = { Text(if (list) "Show map" else "Saved places list") },
+                        text = { Text(if (list || journal) "Show map" else "Saved places list") },
                         onClick = {
-                            list = !list
+                            list = !list && !journal
+                            journal = false
                             scopePlace = null
                             filters = false
                         },
@@ -194,7 +209,7 @@ fun Memories(
             }
         }
     Column {
-        if(list || searching) Header(wording("Visited places","방문한 장소"),actions=controls)
+        if(list || searching || journal) Header(if (journal) wording("Journal moments", "일기의 순간들") else wording("Visited places","방문한 장소"),actions=controls)
         if (searching)
             OutlinedTextField(
                 q,
@@ -202,7 +217,16 @@ fun Memories(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 label = { Text("Search places and pages") },
             )
-        if (list)
+        if (journal) {
+            Row(Modifier.fillMaxWidth().padding(horizontal=12.dp), horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                MomentFilter(wording("Emotion", "감정"), visible.flatMap { it.emotions() }.distinct(), emotion, { emotion=it }) { emotionName(it) }
+                MomentFilter(wording("Weather", "날씨"), visible.map { it.weather }.filter(String::isNotBlank).distinct(), weather, { weather=it }) { weatherName(it) }
+            }
+            LazyColumn(contentPadding=PaddingValues(14.dp)) {
+                if (memories.isEmpty()) item { Note(wording("No matching memories.", "일치하는 기억이 없습니다.")) }
+                items(memories, key={it.id}) { EntryRow(it, book, open) }
+            }
+        } else if (list)
             LazyColumn(
                 contentPadding =
                     PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 86.dp)
@@ -236,16 +260,18 @@ fun Memories(
                     },
                 )
                 if(!searching) Row(Modifier.align(Alignment.TopStart).padding(6.dp).background(ivory.copy(alpha=.95f),round),content=controls)
-                val prints = remember(pages, selected) {
+                val prints = remember(finalPages, places, selected) {
                     val linked = places[selected].orEmpty().flatMap { place ->
                         place.media.lines().filter(String::isNotBlank).mapNotNull { file -> byId[place.pageId]?.let { it to file } }
                     }
-                    linked.ifEmpty { pages.flatMap { page -> page.files().map { page to it } } }.distinct()
+                    linked.ifEmpty { finalPages.flatMap { page -> page.files().map { page to it } } }.distinct()
                 }
                 LazyColumn(Modifier.align(Alignment.TopEnd).width(116.dp).fillMaxHeight(.78f),
                     contentPadding=PaddingValues(6.dp), verticalArrangement=Arrangement.spacedBy(9.dp)) {
                     items(prints, key={it.first.id + it.second}) { (p,f) ->
-                        MediaMount(Modifier.fillMaxWidth().height(100.dp).clickable { openMedia(p,f) }, taped=true) {
+                        val art = remember(p.notebookLayout) { DiaryLayout.read(p) }
+                        MediaMount(Modifier.fillMaxWidth().height(100.dp).clickable { openMedia(p,f) },
+                            taped=true, frameStyle=art.prints[f]?.frameStyle ?: PAPER_FRAME) {
                             Thumbnail(File(mediaDir(book),f),Modifier.fillMaxSize())
                         }
                     }
@@ -268,6 +294,7 @@ fun Memories(
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Title(preview?.label() ?: "Saved places", 19)
+                                preview?.let { byId[it.pageId] }?.let { AtmosphereLine(it) }
                                 val count =
                                     places[preview?.let(::groupKey)]?.distinctBy { it.pageId }?.size
                                         ?: 0
@@ -281,6 +308,22 @@ fun Memories(
                     }
                 }
             }
+    }
+}
+
+@Composable
+private fun MomentFilter(title: String, choices: List<String>, selected: String,
+    select: (String) -> Unit, label: @Composable (String) -> String) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        FilterChip(selected.isNotEmpty(), { expanded = true },
+            { Text(if (selected.isEmpty()) title else label(selected)) })
+        DropdownMenu(expanded, { expanded = false }) {
+            (listOf("") + choices).forEach {
+                DropdownMenuItem(text={ Text(if (it.isEmpty()) wording("All", "전체") else label(it)) },
+                    onClick={ select(it); expanded=false })
+            }
+        }
     }
 }
 

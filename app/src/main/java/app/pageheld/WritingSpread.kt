@@ -55,8 +55,14 @@ internal fun WritingSpread(
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val host = LocalView.current
     BoxWithConstraints(
-        Modifier.fillMaxSize().motionEventSpy(session::observeInput)
+        Modifier.fillMaxSize().motionEventSpy { event ->
+            session.observeInput(event)
+            if ((event.actionMasked == android.view.MotionEvent.ACTION_DOWN || event.actionMasked == android.view.MotionEvent.ACTION_POINTER_DOWN) &&
+                event.getToolType(event.actionIndex) == android.view.MotionEvent.TOOL_TYPE_STYLUS && session.layout.mode == "Pen")
+                host.requestUnbufferedDispatch(event)
+        }
             .then(if (LocalTabletLibrary.current) Modifier.libraryPaper() else Modifier.background(Binding.desk))
     ) {
         val tabletBook = LocalTabletLibrary.current
@@ -691,8 +697,8 @@ private fun PhotoPrint(
                 )
                 .semantics { contentDescription = "Photograph on page ${position.sheet+1}" }
         ) {
-            MediaMount(Modifier.fillMaxSize(), taped = !selected) {
-                Thumbnail(file, Modifier.fillMaxSize(), large = true)
+            MediaMount(Modifier.fillMaxSize(), taped = !selected, frameStyle = working.frameStyle) {
+                Thumbnail(file, Modifier.fillMaxSize(), large = true, bare = working.frameStyle == NO_FRAME)
             }
             if (selected)
                 Canvas(Modifier.fillMaxSize()) {

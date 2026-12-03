@@ -73,7 +73,7 @@ internal suspend fun loadPrint(file: File, target: Int = 1600): android.graphics
 }
 
 @Composable
-fun Thumbnail(file: File, modifier: Modifier, large: Boolean = false, print: Boolean = false) {
+fun Thumbnail(file: File, modifier: Modifier, large: Boolean = false, print: Boolean = false, bare: Boolean = false) {
     val target = if (large) 1600 else if (print) 960 else 320
     val bitmap by
         produceState(photoCache.get(photoKey(file, target)), file, target) {
@@ -89,7 +89,7 @@ fun Thumbnail(file: File, modifier: Modifier, large: Boolean = false, print: Boo
                 else Modifier
             )
             .clip(RoundedCornerShape(if (large || print) 1.dp else 4.dp))
-            .background(if (large) Color(0xffeee8db) else pale),
+            .background(if (bare) Color.Transparent else if (large) Color(0xffeee8db) else pale),
         contentAlignment = Alignment.Center,
     ) {
         bitmap?.let {
@@ -225,6 +225,8 @@ internal fun EditorDialog(
     val page = session.page
     var title by remember { mutableStateOf(page.title) }
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var entryDay by remember(page.id) { mutableStateOf(page.entryDate().toLocalDate()) }
     AlertDialog(
         onDismissRequest = dismiss,
         containerColor = ivory,
@@ -235,13 +237,19 @@ internal fun EditorDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 when (name) {
-                    "Title" ->
+                    "Title" -> {
                         OutlinedTextField(
                             title,
                             { title = it },
                             label = { Text("Entry title") },
                             singleLine = true,
                         )
+                        if (!page.id.startsWith("daily-")) TextButton(onClick={
+                            android.app.DatePickerDialog(context, { _, y, m, d ->
+                                entryDay = java.time.LocalDate.of(y, m + 1, d)
+                            }, entryDay.year, entryDay.monthValue - 1, entryDay.dayOfMonth).show()
+                        }) { Text(wording("Entry date", "기록 날짜") + " · " + localDay(entryDay)) }
+                    }
                     "Appearance" -> {
                         Appearance(
                             settings,
@@ -292,7 +300,10 @@ internal fun EditorDialog(
                 onClick = {
                     when (name) {
                         "Title" -> {
-                            session.update(page.copy(title = title))
+                            val before = page.entryDate()
+                            val timestamp = if (entryDay == before.toLocalDate()) page.entryTimestamp
+                                else entryDay.atTime(before.toLocalTime()).atZone(before.zone).toInstant().toEpochMilli()
+                            session.update(page.copy(title = title, entryTimestamp = timestamp))
                             dismiss()
                         }
                         "Delete entry" -> {
@@ -336,9 +347,10 @@ internal fun EditorDialog(
 internal fun AttachmentPreview(session: WritingSession, name: String, dismiss: () -> Unit) {
     val file = File(mediaDir(session.book), name)
     var removing by remember { mutableStateOf(false) }
+    val frame = session.layout.prints[name]?.frameStyle ?: PAPER_FRAME
     Dialog(onDismissRequest = dismiss) {
         Column(Modifier.background(ivory, round).padding(12.dp)) {
-            MediaMount(Modifier.fillMaxWidth().heightIn(max = 360.dp).fillMaxHeight(.55f)) {
+            MediaMount(Modifier.fillMaxWidth().heightIn(max = 360.dp).fillMaxHeight(.55f), frameStyle = frame) {
                 if (file.extension == "video")
                     AndroidView(
                         factory = { ctx ->
@@ -354,8 +366,9 @@ internal fun AttachmentPreview(session: WritingSession, name: String, dismiss: (
                         },
                         modifier = Modifier.fillMaxSize(),
                     )
-                else Thumbnail(file, Modifier.fillMaxSize(), large = true)
+                else Thumbnail(file, Modifier.fillMaxSize(), large = true, bare = frame == NO_FRAME)
             }
+            if (name in session.layout.prints) PrintFrameChoice(frame) { session.setPrintFrame(name, it) }
             Row {
                 TextButton(onClick = { removing = true }) { Text("Remove attachment") }
                 TextButton(onClick = dismiss) { Text("Close") }
